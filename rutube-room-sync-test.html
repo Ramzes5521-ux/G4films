@@ -50,7 +50,7 @@ function videoId(value){
   try{
     const u=new URL(value.trim());
     if(!['rutube.ru','www.rutube.ru','rutube.com','www.rutube.com'].includes(u.hostname))return null;
-    const m=u.pathname.match(/\\/(?:video|play\\/embed)\\/([a-f0-9-]{20,40})/i);
+    const m=u.pathname.match(/\/(?:video|play\/embed)\/([a-f0-9-]{20,40})/i);
     return m?m[1]:null;
   }catch(e){return null;}
 }
