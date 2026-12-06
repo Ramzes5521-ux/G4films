@@ -7,83 +7,77 @@ import hashlib
 import sqlite3
 import threading
 import logging
-import math
 import time
+import math
 
+from contextlib import contextmanager
 from urllib.parse import parse_qsl, urlparse
 
 from flask import Flask, request, jsonify
 from flask_cors import CORS
-
 from telegram import Update
-from telegram.ext import (
-    Application,
-    CommandHandler,
-    ContextTypes
-)
+from telegram.ext import Application, CommandHandler, ContextTypes
+
+
+# =========================
+# CONFIGURATION
+# =========================
 
 logging.basicConfig(
     level=logging.INFO,
-    format="%(asctime)s %(levelname)s %(message)s"
+    format='%(asctime)s %(levelname)s %(message)s'
 )
 
-TOKEN = os.getenv("BOT_TOKEN")
-BOT_USERNAME = "G4filmsBot"
+TOKEN = os.getenv('BOT_TOKEN')
+BOT_USERNAME = 'G4filmsBot'
 ADMIN_IDS = {6000223010}
 
-DB = os.getenv("DATABASE_PATH", "g4films.db")
-INIT_DATA_MAX_AGE = 86400
-MAX_SIGNAL_SIZE = 60000
+DB_PATH = os.getenv('DATABASE_PATH', 'g4films.db')
+PORT = int(os.getenv('PORT', '8080'))
 
-web = Flask(__name__)
+INIT_DATA_MAX_AGE = 86400
+MAX_SIGNAL_BYTES = 60000
+
+app = Flask(__name__)
 
 CORS(
-    web,
-    origins=["https://ramzes5521-ux.github.io"],
-    allow_headers=["Content-Type", "X-Telegram-Init-Data"],
-    methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"]
+    app,
+    origins=['https://ramzes5521-ux.github.io'],
+    allow_headers=[
+        'Content-Type',
+        'X-Telegram-Init-Data'
+    ],
+    methods=[
+        'GET',
+        'POST',
+        'PUT',
+        'DELETE',
+        'OPTIONS'
+    ]
 )
 
 
-# ---------------- DATABASE ----------------
+# =========================
+# DATABASE
+# =========================
 
-def database():
-    conn = sqlite3.connect(DB, timeout=15)
+@contextmanager
+def db_conn():
+    conn = sqlite3.connect(DB_PATH, timeout=20)
     conn.row_factory = sqlite3.Row
-    return conn
+    conn.execute('PRAGMA foreign_keys=ON')
+
+    try:
+        with conn:
+            yield conn
+    finally:
+        conn.close()
 
 
 def init_db():
-    with database() as db:
-        db.executescript("""
-        CREATE TABLE IF NOT EXISTS rooms (
-            code TEXT PRIMARY KEY,
-            owner INTEGER,
-            name TEXT,
-            private INTEGER DEFAULT 0,
-            password TEXT DEFAULT '',
-            movie TEXT DEFAULT '',
-            playing INTEGER DEFAULT 0,
-            position REAL DEFAULT 0,
-            updated REAL
-        );
+    with db_conn() as db:
 
-        CREATE TABLE IF NOT EXISTS members (
-            room TEXT,
-            user_id INTEGER,
-            username TEXT,
-            PRIMARY KEY(room, user_id)
-        );
-
-        CREATE TABLE IF NOT EXISTS events (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            room TEXT,
-            user_id INTEGER,
-            type TEXT,
-            data TEXT,
-            created TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        );
-
+        db.executescript('''
         CREATE TABLE IF NOT EXISTS catalog (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             title TEXT NOT NULL,
@@ -95,379 +89,489 @@ def init_db():
             created REAL
         );
 
-        CREATE INDEX IF NOT EXISTS idx_events_room_id
-        ON events(room, id);
+        CREATE TABLE IF NOT EXISTS rooms (
+            code TEXT PRIMARY KEY,
+            owner INTEGER NOT NULL,
+            name TEXT NOT NULL,
+            private INTEGER DEFAULT 0,
+            password TEXT DEFAULT '',
+            movie TEXT DEFAULT '',
+            playing INTEGER DEFAULT 0,
+            position REAL DEFAULT 0,
+            updated REAL
+        );
 
-        CREATE INDEX IF NOT EXISTS idx_members_room
-        ON members(room);
+        CREATE TABLE IF NOT EXISTS members (
+            room TEXT NOT NULL,
+            user_id INTEGER NOT NULL,
+            username TEXT DEFAULT '',
+            PRIMARY KEY(room,user_id),
+            FOREIGN KEY(room)
+                REFERENCES rooms(code)
+                ON DELETE CASCADE
+        );
+
+        CREATE TABLE IF NOT EXISTS events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            room TEXT NOT NULL,
+            user_id INTEGER NOT NULL,
+            type TEXT NOT NULL,
+            data TEXT NOT NULL,
+            created REAL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_events_room_id
+        ON events(room,id);
 
         CREATE INDEX IF NOT EXISTS idx_catalog_title
         ON catalog(title);
-        """)
+        ''')
+
+        migrations = {
+            'catalog': {
+                'description': "TEXT DEFAULT ''",
+                'genre': "TEXT DEFAULT ''",
+                'poster': "TEXT DEFAULT ''",
+                'url': "TEXT DEFAULT ''",
+                'created_by': 'INTEGER',
+                'created': 'REAL'
+            },
+            'rooms': {
+                'private': 'INTEGER DEFAULT 0',
+                'password': "TEXT DEFAULT ''",
+                'movie': "TEXT DEFAULT ''",
+                'playing': 'INTEGER DEFAULT 0',
+                'position': 'REAL DEFAULT 0',
+                'updated': 'REAL'
+            },
+            'members': {
+                'username': "TEXT DEFAULT ''"
+            },
+            'events': {
+                'created': 'REAL'
+            }
+        }
+
+        for table, columns in migrations.items():
+            existing = {
+                row['name']
+                for row in db.execute(
+                    f'PRAGMA table_info({table})'
+                )
+            }
+
+            for column, definition in columns.items():
+                if column not in existing:
+                    db.execute(
+                        f'ALTER TABLE {table} ADD COLUMN '
+                        f'{column} {definition}'
+                    )
+
+        db.execute(
+            'CREATE INDEX IF NOT EXISTS idx_events_room_id '
+            'ON events(room,id)'
+        )
+
+        db.execute(
+            'CREATE INDEX IF NOT EXISTS idx_catalog_title '
+            'ON catalog(title)'
+        )
+
+    logging.info('G4films database initialized')
 
 
-# ---------------- AUTH ----------------
+# =========================
+# HELPERS
+# =========================
+
+def fail(message, code=400):
+    return jsonify({'error': message}), code
+
+
+def body():
+    return request.get_json(silent=True) or {}
+
+
+def valid_url(value):
+    if not isinstance(value, str) or not value or len(value) > 2000:
+        return False
+
+    try:
+        parsed = urlparse(value)
+        return (
+            parsed.scheme in ('http', 'https')
+            and bool(parsed.netloc)
+        )
+    except Exception:
+        return False
+
 
 def telegram_user():
-    init_data = request.headers.get(
-        "X-Telegram-Init-Data", ""
+    raw = request.headers.get(
+        'X-Telegram-Init-Data',
+        ''
     )
 
-    if not TOKEN or not init_data:
+    if not TOKEN or not raw:
         return None
 
     try:
-        values = dict(parse_qsl(
-            init_data,
-            keep_blank_values=True
-        ))
+        pairs = parse_qsl(raw, keep_blank_values=True)
 
-        received_hash = values.pop("hash", None)
-
-        if not received_hash:
+        if len({key for key, _ in pairs}) != len(pairs):
             return None
 
-        check_string = "\n".join(
-            f"{key}={value}"
-            for key, value in sorted(values.items())
+        values = dict(pairs)
+        received = values.pop('hash', None)
+
+        if not received:
+            return None
+
+        check = '\n'.join(
+            f'{k}={v}'
+            for k, v in sorted(values.items())
         )
 
         secret = hmac.new(
-            b"WebAppData",
+            b'WebAppData',
             TOKEN.encode(),
             hashlib.sha256
         ).digest()
 
-        calculated_hash = hmac.new(
+        calculated = hmac.new(
             secret,
-            check_string.encode(),
+            check.encode(),
             hashlib.sha256
         ).hexdigest()
 
-        if not hmac.compare_digest(
-            calculated_hash,
-            received_hash
+        if not hmac.compare_digest(calculated, received):
+            return None
+
+        auth_date = int(values.get('auth_date', '0'))
+        now = int(time.time())
+
+        if (
+            auth_date <= 0
+            or auth_date > now + 30
+            or now - auth_date > INIT_DATA_MAX_AGE
         ):
             return None
 
-        auth_date = int(values.get("auth_date", "0"))
-        now = int(time.time())
+        user = json.loads(values['user'])
 
-        if auth_date <= 0 or auth_date > now + 30:
-            return None
+        if (
+            isinstance(user, dict)
+            and isinstance(user.get('id'), int)
+        ):
+            return user
 
-        if now - auth_date > INIT_DATA_MAX_AGE:
-            return None
-
-        user = json.loads(values["user"])
-
-        if not isinstance(user, dict):
-            return None
-
-        if not isinstance(user.get("id"), int):
-            return None
-
-        return user
+        return None
 
     except Exception:
-        logging.warning("Telegram authorization failed")
+        logging.warning(
+            'Telegram WebApp authorization failed'
+        )
         return None
 
 
-def authorized():
-    return telegram_user()
+def require_user():
+    user = telegram_user()
+
+    if not user:
+        return None, fail(
+            'Открой G4films через Telegram Mini App.',
+            401
+        )
+
+    return user, None
 
 
 def is_admin(user):
-    return bool(user and user["id"] in ADMIN_IDS)
+    return bool(
+        user and user.get('id') in ADMIN_IDS
+    )
 
 
-def admin_required(user):
-    if not user:
-        return jsonify({"error": "Unauthorized"}), 401
-
-    if not is_admin(user):
-        return jsonify({"error": "Недостаточно прав"}), 403
-
-    return None
-
-
-# ---------------- HELPERS ----------------
-
-def error(message, code):
-    return jsonify({"error": message}), code
-
-
-def is_member(db, code, user_id):
+def member(db, code, user_id):
     return db.execute(
-        "SELECT 1 FROM members WHERE room=? AND user_id=?",
+        'SELECT 1 FROM members WHERE room=? AND user_id=?',
         (code, user_id)
     ).fetchone() is not None
 
 
-def add_event(db, code, user_id, event_type, data):
+def event(db, code, user_id, kind, data):
     db.execute(
-        """
-        INSERT INTO events(room,user_id,type,data)
-        VALUES(?,?,?,?)
-        """,
+        '''
+        INSERT INTO events(room,user_id,type,data,created)
+        VALUES(?,?,?,?,?)
+        ''',
         (
             code,
             user_id,
-            event_type,
-            json.dumps(data, ensure_ascii=False)
+            kind,
+            json.dumps(data, ensure_ascii=False),
+            time.time()
         )
     )
 
 
-def valid_url(url):
-    if not isinstance(url, str) or not url or len(url) > 2000:
-        return False
+# =========================
+# GENERAL API
+# =========================
 
-    try:
-        parsed = urlparse(url)
-        return parsed.scheme in ("http", "https") and bool(parsed.netloc)
-    except Exception:
-        return False
-
-
-def json_body():
-    return request.get_json(silent=True) or {}
-
-
-# ---------------- PAGES ----------------
-
-@web.route("/")
+@app.get('/')
 def home():
-    return "G4films API is running!"
-
-
-@web.route("/health")
-def health():
-    return jsonify({"status": "ok", "app": "G4films"})
-
-
-# ---------------- USER ----------------
-
-@web.route("/api/me")
-def me():
-    user = authorized()
-
-    if not user:
-        return error("Unauthorized", 401)
-
     return jsonify({
-        "id": user["id"],
-        "name": user.get("first_name", "Участник"),
-        "username": user.get("username", ""),
-        "is_admin": is_admin(user)
+        'app': 'G4films',
+        'status': 'online',
+        'api': 1
     })
 
 
-# ---------------- CATALOG ----------------
+@app.get('/health')
+def health():
+    return jsonify({
+        'status': 'ok',
+        'app': 'G4films'
+    })
 
-@web.route("/api/catalog", methods=["GET"])
+
+@app.get('/api/me')
+def me():
+    user, err = require_user()
+
+    if err:
+        return err
+
+    return jsonify({
+        'id': user['id'],
+        'name': user.get('first_name', 'Участник'),
+        'username': user.get('username', ''),
+        'is_admin': is_admin(user)
+    })
+
+
+# =========================
+# MOVIE CATALOG
+# =========================
+
+@app.get('/api/catalog')
 def catalog_list():
-    user = authorized()
+    user, err = require_user()
 
-    if not user:
-        return error("Unauthorized", 401)
+    if err:
+        return err
 
-    search = request.args.get("q", "").strip()[:100]
-    genre = request.args.get("genre", "").strip()[:60]
+    q = request.args.get('q', '').strip()[:100]
+    genre = request.args.get('genre', '').strip()[:60]
 
-    query = """
+    sql = '''
         SELECT id,title,description,genre,poster,url,created
         FROM catalog
         WHERE 1=1
-    """
-    params = []
+    '''
 
-    if search:
-        query += " AND title LIKE ?"
-        params.append("%" + search + "%")
+    args = []
+
+    if q:
+        sql += ' AND (title LIKE ? OR description LIKE ?)'
+        args += [f'%{q}%', f'%{q}%']
 
     if genre:
-        query += " AND genre=?"
-        params.append(genre)
+        sql += ' AND genre=?'
+        args.append(genre)
 
-    query += " ORDER BY created DESC LIMIT 300"
+    sql += ' ORDER BY created DESC, id DESC LIMIT 300'
 
-    with database() as db:
-        rows = db.execute(query, params).fetchall()
+    with db_conn() as db:
+        movies = [
+            dict(x)
+            for x in db.execute(sql, args).fetchall()
+        ]
 
-        genres = db.execute(
-            """
-            SELECT DISTINCT genre FROM catalog
-            WHERE genre!=''
-            ORDER BY genre
-            """
-        ).fetchall()
+        genres = [
+            x['genre']
+            for x in db.execute(
+                '''
+                SELECT DISTINCT genre
+                FROM catalog
+                WHERE genre!=''
+                ORDER BY genre
+                '''
+            ).fetchall()
+        ]
 
     return jsonify({
-        "movies": [dict(row) for row in rows],
-        "genres": [row["genre"] for row in genres]
+        'movies': movies,
+        'genres': genres
     })
 
 
-@web.route("/api/catalog", methods=["POST"])
-def catalog_add():
-    user = authorized()
-    denied = admin_required(user)
+def catalog_payload(data):
+    title = str(data.get('title', '')).strip()[:150]
+    genre = str(data.get('genre', '')).strip()[:60]
+    description = str(
+        data.get('description', '')
+    ).strip()[:2000]
 
-    if denied:
-        return denied
-
-    data = json_body()
-
-    title = str(data.get("title", "")).strip()[:150]
-    description = str(data.get("description", "")).strip()[:2000]
-    genre = str(data.get("genre", "")).strip()[:60]
-    poster = str(data.get("poster", "")).strip()
-    url = data.get("url", "")
+    poster = str(data.get('poster', '')).strip()
+    url = data.get('url', '')
 
     if not title:
-        return error("Укажи название фильма", 400)
+        return None, 'Укажи название фильма'
 
     if not valid_url(url):
-        return error("Некорректная ссылка на фильм", 400)
-
-    if poster and not valid_url(poster):
-        return error("Некорректная ссылка на постер", 400)
-
-    with database() as db:
-        cursor = db.execute(
-            """
-            INSERT INTO catalog
-            (title,description,genre,poster,url,created_by,created)
-            VALUES(?,?,?,?,?,?,?)
-            """,
-            (
-                title,
-                description,
-                genre,
-                poster,
-                url,
-                user["id"],
-                time.time()
-            )
+        return None, (
+            'Укажи корректную ссылку на фильм (HTTP/HTTPS)'
         )
 
-        movie_id = cursor.lastrowid
+    if poster and not valid_url(poster):
+        return None, 'Некорректная ссылка на постер'
+
+    return (
+        title,
+        description,
+        genre,
+        poster,
+        url
+    ), None
+
+
+@app.post('/api/catalog')
+def catalog_add():
+    user, err = require_user()
+
+    if err:
+        return err
+
+    if not is_admin(user):
+        return fail('Недостаточно прав', 403)
+
+    values, problem = catalog_payload(body())
+
+    if problem:
+        return fail(problem)
+
+    with db_conn() as db:
+        cur = db.execute(
+            '''
+            INSERT INTO catalog(
+                title,description,genre,poster,url,created_by,created
+            )
+            VALUES(?,?,?,?,?,?,?)
+            ''',
+            (*values, user['id'], time.time())
+        )
+
+        movie_id = cur.lastrowid
 
     return jsonify({
-        "added": True,
-        "id": movie_id
+        'added': True,
+        'id': movie_id
     }), 201
 
 
-@web.route("/api/catalog/<int:movie_id>", methods=["PUT"])
+@app.put('/api/catalog/<int:movie_id>')
 def catalog_edit(movie_id):
-    user = authorized()
-    denied = admin_required(user)
+    user, err = require_user()
 
-    if denied:
-        return denied
+    if err:
+        return err
 
-    data = json_body()
+    if not is_admin(user):
+        return fail('Недостаточно прав', 403)
 
-    title = str(data.get("title", "")).strip()[:150]
-    description = str(data.get("description", "")).strip()[:2000]
-    genre = str(data.get("genre", "")).strip()[:60]
-    poster = str(data.get("poster", "")).strip()
-    url = data.get("url", "")
+    values, problem = catalog_payload(body())
 
-    if not title or not valid_url(url):
-        return error("Проверь название и ссылку", 400)
+    if problem:
+        return fail(problem)
 
-    if poster and not valid_url(poster):
-        return error("Некорректная ссылка на постер", 400)
-
-    with database() as db:
-        cursor = db.execute(
-            """
+    with db_conn() as db:
+        cur = db.execute(
+            '''
             UPDATE catalog
             SET title=?,description=?,genre=?,poster=?,url=?
             WHERE id=?
-            """,
-            (
-                title,
-                description,
-                genre,
-                poster,
-                url,
-                movie_id
-            )
+            ''',
+            (*values, movie_id)
         )
 
-        if cursor.rowcount == 0:
-            return error("Фильм не найден", 404)
+        if cur.rowcount == 0:
+            return fail('Фильм не найден', 404)
 
-    return jsonify({"updated": True})
+    return jsonify({'updated': True})
 
 
-@web.route("/api/catalog/<int:movie_id>", methods=["DELETE"])
+@app.delete('/api/catalog/<int:movie_id>')
 def catalog_delete(movie_id):
-    user = authorized()
-    denied = admin_required(user)
+    user, err = require_user()
 
-    if denied:
-        return denied
+    if err:
+        return err
 
-    with database() as db:
-        cursor = db.execute(
-            "DELETE FROM catalog WHERE id=?",
+    if not is_admin(user):
+        return fail('Недостаточно прав', 403)
+
+    with db_conn() as db:
+        cur = db.execute(
+            'DELETE FROM catalog WHERE id=?',
             (movie_id,)
         )
 
-        if cursor.rowcount == 0:
-            return error("Фильм не найден", 404)
+        if cur.rowcount == 0:
+            return fail('Фильм не найден', 404)
 
-    return jsonify({"deleted": True})
+    return jsonify({'deleted': True})
 
 
-# ---------------- ROOMS ----------------
+# =========================
+# ROOMS
+# =========================
 
-@web.route("/api/rooms", methods=["GET", "POST"])
+@app.route('/api/rooms', methods=['GET', 'POST'])
 def rooms_api():
-    user = authorized()
+    user, err = require_user()
 
-    if not user:
-        return error("Unauthorized", 401)
+    if err:
+        return err
 
-    with database() as db:
-        if request.method == "POST":
-            data = json_body()
+    with db_conn() as db:
+
+        if request.method == 'POST':
+            data = body()
 
             name = str(
-                data.get("name", "Комната G4films")
-            ).strip()[:60] or "Комната G4films"
+                data.get('name', 'Комната G4films')
+            ).strip()[:60] or 'Комната G4films'
 
-            private = 1 if data.get("private") else 0
-            password = str(data.get("password", ""))
+            private = 1 if data.get('private') else 0
+            password = str(data.get('password', ''))
 
             if private and not password:
-                return error("Для приватной комнаты нужен пароль", 400)
+                return fail(
+                    'Для приватной комнаты нужен пароль'
+                )
 
             if len(password) > 200:
-                return error("Слишком длинный пароль", 400)
+                return fail('Слишком длинный пароль')
 
             password_hash = (
                 hashlib.sha256(password.encode()).hexdigest()
-                if private else ""
+                if private else ''
             )
 
             code = uuid.uuid4().hex[:8]
 
             db.execute(
-                """
-                INSERT INTO rooms
-                (code,owner,name,private,password,updated)
+                '''
+                INSERT INTO rooms(
+                    code,owner,name,private,password,updated
+                )
                 VALUES(?,?,?,?,?,?)
-                """,
+                ''',
                 (
                     code,
-                    user["id"],
+                    user['id'],
                     name,
                     private,
                     password_hash,
@@ -476,251 +580,340 @@ def rooms_api():
             )
 
             db.execute(
-                """
+                '''
                 INSERT INTO members(room,user_id,username)
                 VALUES(?,?,?)
-                """,
+                ''',
                 (
                     code,
-                    user["id"],
-                    user.get("first_name", "Участник")
+                    user['id'],
+                    user.get('first_name', 'Участник')
                 )
             )
 
-            add_event(db, code, user["id"], "room_created", {
-                "name": name
-            })
+            event(
+                db,
+                code,
+                user['id'],
+                'room_created',
+                {'name': name}
+            )
 
             return jsonify({
-                "code": code,
-                "name": name,
-                "invite": (
-                    f"https://t.me/{BOT_USERNAME}"
-                    f"?startapp=join_{code}"
+                'code': code,
+                'name': name,
+                'invite': (
+                    f'https://t.me/{BOT_USERNAME}'
+                    f'?startapp=join_{code}'
                 )
             })
 
         rows = db.execute(
-            """
+            '''
             SELECT code,name,owner
             FROM rooms
             WHERE private=0
             ORDER BY updated DESC
             LIMIT 50
-            """
+            '''
         ).fetchall()
 
-        return jsonify([dict(row) for row in rows])
+        return jsonify([
+            dict(x) for x in rows
+        ])
 
 
-@web.route("/api/rooms/<code>/join", methods=["POST"])
+@app.post('/api/rooms/<code>/join')
 def join_room(code):
-    user = authorized()
+    user, err = require_user()
 
-    if not user:
-        return error("Unauthorized", 401)
+    if err:
+        return err
 
-    data = json_body()
-    password = str(data.get("password", ""))
+    data = body()
 
-    with database() as db:
+    with db_conn() as db:
         room = db.execute(
-            "SELECT * FROM rooms WHERE code=?",
+            'SELECT * FROM rooms WHERE code=?',
             (code,)
         ).fetchone()
 
         if not room:
-            return error("Комната не найдена", 404)
+            return fail('Комната не найдена', 404)
 
-        if room["private"]:
-            supplied = hashlib.sha256(password.encode()).hexdigest()
+        if room['private']:
+            supplied = hashlib.sha256(
+                str(data.get('password', '')).encode()
+            ).hexdigest()
 
-            if not hmac.compare_digest(supplied, room["password"]):
-                return error("Неверный пароль", 403)
+            if not hmac.compare_digest(
+                supplied,
+                room['password']
+            ):
+                return fail('Неверный пароль', 403)
 
-        if not is_member(db, code, user["id"]):
-            db.execute(
-                """
-                INSERT INTO members(room,user_id,username)
-                VALUES(?,?,?)
-                """,
-                (
-                    code,
-                    user["id"],
-                    user.get("first_name", "Участник")
-                )
+        db.execute(
+            '''
+            INSERT OR IGNORE INTO members(room,user_id,username)
+            VALUES(?,?,?)
+            ''',
+            (
+                code,
+                user['id'],
+                user.get('first_name', 'Участник')
             )
+        )
 
-            add_event(db, code, user["id"], "joined", {
-                "name": user.get("first_name", "Участник")
-            })
+        event(
+            db,
+            code,
+            user['id'],
+            'joined',
+            {
+                'user_id': user['id'],
+                'name': user.get('first_name', 'Участник')
+            }
+        )
 
-    return jsonify({"joined": True, "code": code})
+    return jsonify({
+        'joined': True,
+        'code': code
+    })
 
 
-@web.route("/api/rooms/<code>", methods=["GET"])
+@app.get('/api/rooms/<code>')
 def room_info(code):
-    user = authorized()
+    user, err = require_user()
 
-    if not user:
-        return error("Unauthorized", 401)
+    if err:
+        return err
 
-    with database() as db:
+    with db_conn() as db:
         room = db.execute(
-            "SELECT * FROM rooms WHERE code=?",
+            'SELECT * FROM rooms WHERE code=?',
             (code,)
         ).fetchone()
 
         if not room:
-            return error("Комната не найдена", 404)
+            return fail('Комната не найдена', 404)
 
-        if not is_member(db, code, user["id"]):
-            return error("Нет доступа", 403)
+        if not member(db, code, user['id']):
+            return fail('Нет доступа', 403)
 
-        members = db.execute(
-            "SELECT user_id,username FROM members WHERE room=?",
-            (code,)
-        ).fetchall()
+        members = [
+            dict(x)
+            for x in db.execute(
+                '''
+                SELECT user_id,username
+                FROM members
+                WHERE room=?
+                ''',
+                (code,)
+            ).fetchall()
+        ]
 
         return jsonify({
-            "code": code,
-            "name": room["name"],
-            "movie": room["movie"],
-            "playing": room["playing"],
-            "position": room["position"],
-            "members": [dict(m) for m in members]
+            'code': code,
+            'name': room['name'],
+            'movie': room['movie'],
+            'playing': room['playing'],
+            'position': room['position'],
+            'updated': room['updated'],
+            'members': members
         })
 
 
-# ---------------- ROOM MOVIE ----------------
+@app.post('/api/rooms/<code>/leave')
+def leave_room(code):
+    user, err = require_user()
 
-@web.route("/api/rooms/<code>/movie", methods=["POST"])
-def set_movie(code):
-    user = authorized()
+    if err:
+        return err
 
-    if not user:
-        return error("Unauthorized", 401)
-
-    movie = json_body().get("url", "")
-
-    if not valid_url(movie):
-        return error("Некорректная ссылка на фильм", 400)
-
-    with database() as db:
-        if not is_member(db, code, user["id"]):
-            return error("Нет доступа", 403)
+    with db_conn() as db:
+        if not member(db, code, user['id']):
+            return fail('Ты не состоишь в комнате', 403)
 
         db.execute(
-            """
+            'DELETE FROM members WHERE room=? AND user_id=?',
+            (code, user['id'])
+        )
+
+        event(
+            db,
+            code,
+            user['id'],
+            'left',
+            {'user_id': user['id']}
+        )
+
+        remaining = db.execute(
+            'SELECT COUNT(*) AS n FROM members WHERE room=?',
+            (code,)
+        ).fetchone()['n']
+
+        if remaining == 0:
+            db.execute(
+                'DELETE FROM rooms WHERE code=?',
+                (code,)
+            )
+
+    return jsonify({'left': True})
+
+
+@app.post('/api/rooms/<code>/movie')
+def set_movie(code):
+    user, err = require_user()
+
+    if err:
+        return err
+
+    url = body().get('url', '')
+
+    if not valid_url(url):
+        return fail('Некорректная ссылка на фильм')
+
+    with db_conn() as db:
+        if not member(db, code, user['id']):
+            return fail('Нет доступа', 403)
+
+        db.execute(
+            '''
             UPDATE rooms
             SET movie=?,playing=0,position=0,updated=?
             WHERE code=?
-            """,
-            (movie, time.time(), code)
+            ''',
+            (url, time.time(), code)
         )
 
-        add_event(db, code, user["id"], "movie", {"url": movie})
+        event(
+            db,
+            code,
+            user['id'],
+            'movie',
+            {'url': url}
+        )
 
-    return jsonify({"saved": True})
+    return jsonify({'saved': True})
 
 
-# ---------------- PLAYBACK ----------------
-
-@web.route("/api/rooms/<code>/playback", methods=["POST"])
+@app.post('/api/rooms/<code>/playback')
 def playback(code):
-    user = authorized()
+    user, err = require_user()
 
-    if not user:
-        return error("Unauthorized", 401)
+    if err:
+        return err
 
-    data = json_body()
+    data = body()
 
     try:
-        position = float(data.get("position", 0))
+        position = float(data.get('position', 0))
 
         if not math.isfinite(position):
             raise ValueError()
 
-        position = max(0, min(position, 86400))
+        position = max(
+            0,
+            min(position, 86400)
+        )
 
     except (ValueError, TypeError):
-        return error("Некорректная позиция видео", 400)
+        return fail('Некорректная позиция видео')
 
-    playing = 1 if data.get("playing") else 0
+    playing = 1 if data.get('playing') else 0
 
-    with database() as db:
-        if not is_member(db, code, user["id"]):
-            return error("Нет доступа", 403)
+    with db_conn() as db:
+        if not member(db, code, user['id']):
+            return fail('Нет доступа', 403)
 
         db.execute(
-            """
+            '''
             UPDATE rooms
             SET playing=?,position=?,updated=?
             WHERE code=?
-            """,
+            ''',
             (playing, position, time.time(), code)
         )
 
-        add_event(db, code, user["id"], "playback", {
-            "playing": playing,
-            "position": position
-        })
+        event(
+            db,
+            code,
+            user['id'],
+            'playback',
+            {
+                'playing': playing,
+                'position': position
+            }
+        )
 
-    return jsonify({"saved": True})
+    return jsonify({'saved': True})
 
 
-# ---------------- CHAT ----------------
+# =========================
+# CHAT AND EVENTS
+# =========================
 
-@web.route("/api/rooms/<code>/chat", methods=["POST"])
+@app.post('/api/rooms/<code>/chat')
 def chat(code):
-    user = authorized()
+    user, err = require_user()
 
-    if not user:
-        return error("Unauthorized", 401)
+    if err:
+        return err
 
-    message = str(json_body().get("message", "")).strip()
+    message = str(
+        body().get('message', '')
+    ).strip()
 
     if not message or len(message) > 2000:
-        return error("Некорректное сообщение", 400)
+        return fail(
+            'Сообщение пустое или слишком длинное'
+        )
 
-    with database() as db:
-        if not is_member(db, code, user["id"]):
-            return error("Нет доступа", 403)
+    with db_conn() as db:
+        if not member(db, code, user['id']):
+            return fail('Нет доступа', 403)
 
-        add_event(db, code, user["id"], "chat", {
-            "name": user.get("first_name", "Участник"),
-            "message": message
-        })
+        event(
+            db,
+            code,
+            user['id'],
+            'chat',
+            {
+                'name': user.get('first_name', 'Участник'),
+                'message': message
+            }
+        )
 
-    return jsonify({"sent": True})
+    return jsonify({'sent': True})
 
 
-# ---------------- EVENTS ----------------
-
-@web.route("/api/rooms/<code>/events", methods=["GET"])
+@app.get('/api/rooms/<code>/events')
 def get_events(code):
-    user = authorized()
+    user, err = require_user()
 
-    if not user:
-        return error("Unauthorized", 401)
+    if err:
+        return err
 
     try:
-        since = max(0, int(request.args.get("since", 0)))
+        since = max(
+            0,
+            int(request.args.get('since', 0))
+        )
     except (ValueError, TypeError):
-        return error("Invalid cursor", 400)
+        return fail('Некорректный курсор')
 
-    with database() as db:
-        if not is_member(db, code, user["id"]):
-            return error("Нет доступа", 403)
+    with db_conn() as db:
+        if not member(db, code, user['id']):
+            return fail('Нет доступа', 403)
 
         rows = db.execute(
-            """
-            SELECT id,user_id,type,data
+            '''
+            SELECT id,user_id,type,data,created
             FROM events
             WHERE room=? AND id>?
             ORDER BY id ASC
             LIMIT 100
-            """,
+            ''',
             (code, since)
         ).fetchall()
 
@@ -728,150 +921,196 @@ def get_events(code):
 
         for row in rows:
             try:
-                event_data = json.loads(row["data"])
-            except (ValueError, TypeError):
-                event_data = {}
+                payload = json.loads(row['data'])
+            except Exception:
+                payload = {}
 
             result.append({
-                "id": row["id"],
-                "user_id": row["user_id"],
-                "type": row["type"],
-                "data": event_data
+                'id': row['id'],
+                'user_id': row['user_id'],
+                'type': row['type'],
+                'data': payload,
+                'created': row['created']
             })
 
-        return jsonify(result)
+    return jsonify(result)
 
 
-# ---------------- WEBRTC ----------------
+# =========================
+# WEBRTC SIGNALING
+# =========================
 
-@web.route("/api/rooms/<code>/signal", methods=["POST"])
+@app.post('/api/rooms/<code>/signal')
 def signal(code):
-    user = authorized()
+    user, err = require_user()
 
-    if not user:
-        return error("Unauthorized", 401)
+    if err:
+        return err
 
-    data = json_body()
+    data = body()
 
     try:
-        target = int(data["target"])
+        target = int(data['target'])
     except (KeyError, ValueError, TypeError):
-        return error("Invalid target", 400)
+        return fail('Некорректный получатель')
 
-    signal_data = data.get("signal")
+    signal_data = data.get('signal')
 
-    if not isinstance(signal_data, dict):
-        return error("Invalid signal", 400)
+    if (
+        not isinstance(signal_data, dict)
+        or signal_data.get('type') not in ('ice', 'description')
+    ):
+        return fail('Некорректный сигнал')
 
     try:
-        encoded = json.dumps(signal_data)
+        if len(json.dumps(signal_data).encode()) > MAX_SIGNAL_BYTES:
+            return fail('Сигнал слишком большой', 413)
+    except Exception:
+        return fail('Некорректный сигнал')
 
-        if len(encoded.encode("utf-8")) > MAX_SIGNAL_SIZE:
-            return error("Слишком большой сигнал", 413)
+    with db_conn() as db:
+        if not member(db, code, user['id']):
+            return fail('Нет доступа', 403)
 
-    except (TypeError, ValueError):
-        return error("Некорректный сигнал", 400)
+        if not member(db, code, target):
+            return fail('Участник не найден', 404)
 
-    signal_type = signal_data.get("type")
+        if target == user['id']:
+            return fail(
+                'Нельзя отправить сигнал самому себе'
+            )
 
-    if signal_type not in ("ice", "description"):
-        return error("Неизвестный тип сигнала", 400)
+        event(
+            db,
+            code,
+            user['id'],
+            'signal',
+            {
+                'target': target,
+                'signal': signal_data
+            }
+        )
 
-    if signal_type == "description":
-        description = signal_data.get("description")
-
-        if not isinstance(description, dict):
-            return error("Некорректное описание соединения", 400)
-
-        if description.get("type") not in ("offer", "answer"):
-            return error("Некорректный SDP", 400)
-
-        if not isinstance(description.get("sdp"), str):
-            return error("SDP отсутствует", 400)
-
-    if signal_type == "ice":
-        if not isinstance(signal_data.get("candidate"), dict):
-            return error("Некорректный ICE candidate", 400)
-
-    with database() as db:
-        if not is_member(db, code, user["id"]):
-            return error("Нет доступа", 403)
-
-        if not is_member(db, code, target):
-            return error("Участник не найден", 404)
-
-        if target == user["id"]:
-            return error("Нельзя отправить сигнал самому себе", 400)
-
-        add_event(db, code, user["id"], "signal", {
-            "target": target,
-            "signal": signal_data
-        })
-
-    return jsonify({"sent": True})
+    return jsonify({'sent': True})
 
 
-# ---------------- TELEGRAM BOT ----------------
+# =========================
+# TELEGRAM BOT COMMANDS
+# =========================
 
-async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def start(
+    update: Update,
+    context: ContextTypes.DEFAULT_TYPE
+):
+    args = context.args or []
+
+    if args and args[0].startswith('join_'):
+        code = args[0][5:]
+
+        await update.message.reply_text(
+            f'🍿 Приглашение в комнату G4films: {code}\n'
+            'Открой Mini App и введи код комнаты.'
+        )
+        return
+
     await update.message.reply_text(
-        "🎬 Добро пожаловать в G4films!\n\n"
-        "Открывай Mini App через кнопку Open App "
-        "в профиле бота.\n\n"
-        "/room — комнаты\n"
-        "/help — помощь"
+        '🎬 Добро пожаловать в G4films!\n'
+        'Открой Mini App через кнопку Open App.\n'
+        '/room — комнаты\n'
+        '/help — помощь'
     )
 
 
-async def room_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def room_command(
+    update: Update,
+    context: ContextTypes.DEFAULT_TYPE
+):
     await update.message.reply_text(
-        "🍿 Создавай комнаты и приглашай друзей "
-        "в Mini App G4films."
+        '🍿 Создавай комнаты и приглашай друзей '
+        'в Mini App G4films.'
     )
 
 
-async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def help_command(
+    update: Update,
+    context: ContextTypes.DEFAULT_TYPE
+):
     await update.message.reply_text(
-        "🎬 G4films\n"
-        "/start — запуск\n"
-        "/room — комнаты\n"
-        "/help — помощь"
+        '🎬 G4films\n'
+        '/start — запуск\n'
+        '/room — комнаты\n'
+        '/help — помощь'
     )
 
 
-# ---------------- START ----------------
+# =========================
+# BOT THREAD
+# =========================
 
-def run_web():
-    web.run(
-        host="0.0.0.0",
-        port=int(os.environ.get("PORT", 8080)),
-        debug=False,
-        use_reloader=False,
-        threaded=True
-    )
+def run_bot():
+    try:
+        logging.info('Starting Telegram bot...')
 
+        bot = Application.builder().token(TOKEN).build()
+
+        bot.add_handler(
+            CommandHandler('start', start)
+        )
+
+        bot.add_handler(
+            CommandHandler('room', room_command)
+        )
+
+        bot.add_handler(
+            CommandHandler('help', help_command)
+        )
+
+        bot.run_polling(
+            drop_pending_updates=False
+        )
+
+    except Exception:
+        logging.exception('Telegram bot stopped unexpectedly')
+
+
+# =========================
+# APPLICATION START
+# =========================
 
 def main():
     if not TOKEN:
-        raise RuntimeError("BOT_TOKEN не задан")
+        raise RuntimeError(
+            'Переменная BOT_TOKEN не задана в настройках хостинга'
+        )
 
+    logging.info('Initializing G4films...')
     init_db()
 
-    threading.Thread(
-        target=run_web,
+    logging.info('Starting Telegram bot thread...')
+
+    bot_thread = threading.Thread(
+        target=run_bot,
+        name='telegram-bot',
         daemon=True
-    ).start()
+    )
 
-    bot = Application.builder().token(TOKEN).build()
+    bot_thread.start()
 
-    bot.add_handler(CommandHandler("start", start))
-    bot.add_handler(CommandHandler("room", room_command))
-    bot.add_handler(CommandHandler("help", help_command))
+    logging.info(
+        'Starting Flask web server on 0.0.0.0:%s',
+        PORT
+    )
 
-    logging.info("G4films starting")
+    # Flask runs in the main thread.
+    # This makes the HTTP server directly visible to the host.
+    app.run(
+        host='0.0.0.0',
+        port=PORT,
+        debug=False,
+        threaded=True,
+        use_reloader=False
+    )
 
-    bot.run_polling()
 
-
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()
