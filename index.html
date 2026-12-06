@@ -520,12 +520,13 @@ async function init() {
 
     const startParam = tg?.initDataUnsafe?.start_param || '';
     if(startParam.startsWith('join_')) {
-      const code = startParam.slice(5);
-      await api('/api/rooms/'+encodeURIComponent(code)+'/join','POST',{});
-      $('joinCode').value = code;
-      await enterRoom(code);
-      go('watch');
-      status('Ты вошёл в комнату по приглашению.');
+      const code = startParam.slice(5).trim();
+      if(!code || code.length > 64) {
+        status('Ссылка-приглашение некорректна.');
+      } else {
+        $('joinCode').value = code;
+        await joinFromInvite(code);
+      }
     } else {
       status('Добро пожаловать в G4films!');
     }
@@ -701,21 +702,78 @@ async function refreshRoom() {
   }
 }
 
+function inviteLink() {
+  return 'https://t.me/G4filmsBot?startapp=join_'+encodeURIComponent(currentRoom || '');
+}
+
 async function copyInvite() {
   if(!currentRoom) return status('Сначала войди в комнату.');
 
-  const link = 'https://t.me/G4filmsBot?startapp=join_'+currentRoom;
+  const link = inviteLink();
+  const shareText = '🍿 Приглашаю тебя смотреть вместе в G4films! Нажми на ссылку, чтобы войти в мою комнату:';
+  const shareUrl = 'https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent(shareText);
+
+  // Telegram opens its native chat picker; if unavailable, copy the direct invite link.
+  try {
+    if(tg && typeof tg.openTelegramLink === 'function') {
+      tg.openTelegramLink(shareUrl);
+      status('Выбери друга и отправь ему приглашение.');
+      return;
+    }
+  } catch(e) {
+    console.log('Telegram share unavailable',e);
+  }
+
+  try {
+    if(navigator.share) {
+      await navigator.share({title:'Приглашение в G4films',text:shareText,url:link});
+      status('Приглашение готово к отправке.');
+      return;
+    }
+  } catch(e) {
+    if(e && e.name === 'AbortError') return;
+  }
 
   try {
     if(navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(link);
-      status('Приглашение скопировано.');
+      status('Ссылка скопирована. Отправь её другу в личные сообщения.');
     } else {
-      prompt('Скопируй ссылку',link);
+      prompt('Скопируй ссылку и отправь другу',link);
     }
   } catch(e) {
-    prompt('Скопируй ссылку',link);
+    prompt('Скопируй ссылку и отправь другу',link);
   }
+}
+
+async function joinFromInvite(code) {
+  try {
+    await api('/api/rooms/'+encodeURIComponent(code)+'/join','POST',{});
+  } catch(e) {
+    if(e.status === 403 || /парол|password/i.test(e.message || '')) {
+      const password = prompt('Эта комната закрытая. Введи пароль, который прислал ведущий:');
+      if(password === null) {
+        status('Вход отменён. Можно присоединиться позже из раздела «Комнаты».');
+        go('rooms');
+        return;
+      }
+      try {
+        await api('/api/rooms/'+encodeURIComponent(code)+'/join','POST',{password});
+      } catch(joinError) {
+        status(joinError.message || 'Не удалось войти. Проверь пароль или попроси новую ссылку.');
+        go('rooms');
+        return;
+      }
+    } else {
+      status(e.message || 'Не удалось открыть приглашение. Возможно, комната уже закрыта.');
+      go('rooms');
+      return;
+    }
+  }
+
+  await enterRoom(code);
+  go('watch');
+  status('Ты присоединился к комнате по приглашению!');
 }
 
 async function leaveRoom() {
