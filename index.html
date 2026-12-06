@@ -175,6 +175,7 @@ input:focus,textarea:focus,select:focus{border-color:#a47aff}
       <div id="sourcesGrid" class="sources-grid"><div class="empty">Загружаем источники...</div></div>
     </div>
     <div id="catalogGrid" class="grid" style="margin-top:14px"></div>
+    <div id="externalSearchSection" class="section hidden"><div class="section-head"><h2>🌐 Найдено в источниках</h2><span class="hint" id="externalSearchCount"></span></div><div id="externalSearchResults" class="grid"></div><div id="externalSearchStatus" class="small"></div></div>
     <div id="catalogEmpty" class="empty hidden">Каталог пока пуст.</div>
   </section>
 
@@ -541,9 +542,65 @@ async function loadCatalog() {
   }
 }
 
+async function loadFederatedSearch(query) {
+  const section=$('externalSearchSection');
+  const grid=$('externalSearchResults');
+  if(!query || query.length<2) {
+    section.classList.add('hidden');
+    grid.innerHTML='';
+    return;
+  }
+  section.classList.remove('hidden');
+  grid.innerHTML='<div class="empty">Ищем в подключённых источниках...</div>';
+  $('externalSearchStatus').textContent='';
+  try {
+    const data=await api('/api/search?q='+encodeURIComponent(query));
+    const results=data.results||[];
+    $('externalSearchCount').textContent=results.length+' результатов';
+    grid.innerHTML='';
+    results.forEach(item=>{
+      const movie={...item};
+      const el=document.createElement('article');
+      el.className='movie-card';
+      el.appendChild(posterNode(movie));
+      const info=document.createElement('div');
+      info.className='movie-info';
+      const title=document.createElement('div');
+      title.className='movie-title';
+      title.textContent=movie.title;
+      const meta=document.createElement('div');
+      meta.className='movie-genre';
+      meta.textContent=(movie.year?movie.year+' · ':'')+movie.source;
+      const desc=document.createElement('div');
+      desc.className='movie-desc';
+      desc.textContent=movie.description||'Найдено во внешнем каталоге.';
+      const actions=document.createElement('div');
+      actions.className='movie-actions';
+      const play=document.createElement('button');
+      play.textContent='▶ Открыть';
+      play.onclick=()=>watchMovie(movie);
+      const source=document.createElement('button');
+      source.className='secondary';
+      source.textContent='Источник ↗';
+      source.onclick=()=>window.open(movie.source_url,'_blank','noopener');
+      actions.append(play,source);
+      info.append(title,meta,desc,actions);
+      el.appendChild(info);
+      grid.appendChild(el);
+    });
+    if(!results.length) grid.innerHTML='<div class="empty">В подключённых источниках ничего не найдено.</div>';
+    if(data.errors?.length) $('externalSearchStatus').textContent='Некоторые источники временно не ответили: '+data.errors.join(', ');
+  } catch(e) {
+    grid.innerHTML='<div class="empty">Поиск источников недоступен: '+e.message+'</div>';
+  }
+}
+
 function scheduleSearch() {
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(loadCatalog,300);
+  searchTimer = setTimeout(()=>{
+    loadCatalog();
+    loadFederatedSearch($('catalogSearch').value.trim());
+  },350);
 }
 
 function watchMovie(movie) {
@@ -1076,6 +1133,19 @@ function loadMovie(url) {
     $('youtubeBox').innerHTML='<div id="youtubePlayer"></div>';
     pendingYoutubeId=yid;ensureYoutubeAPI();videoSync=wasSync;return;
   }
+  let parsedUrl=null;
+  try { parsedUrl=new URL(url); } catch(e) {}
+  if(parsedUrl && parsedUrl.hostname.toLowerCase().endsWith('archive.org') && parsedUrl.pathname.startsWith('/embed/')) {
+    const f=document.createElement('iframe');
+    f.title='Internet Archive video player';
+    f.allow='autoplay; fullscreen; picture-in-picture';
+    f.allowFullscreen=true;
+    f.src=url;
+    $('youtubeBox').appendChild(f);
+    videoSync=false;
+    $('syncBadge').textContent='● Внешний плеер';
+    return;
+  }
   const rid=rutubeId(url);
   if(rid) {
     const f=document.createElement('iframe');
@@ -1083,7 +1153,7 @@ function loadMovie(url) {
     f.src='https://rutube.ru/play/embed/'+rid+'?skinColor=8c55ff';
     $('youtubeBox').appendChild(f);rutubeFrame=f;videoSync=wasSync;return;
   }
-  status('Ссылка не распознана. Поддерживаются YouTube, RUTUBE и прямые MP4/WebM/OGG.');
+  status('Этот адрес нельзя встроить автоматически. Открой источник отдельно или используй прямую ссылку на MP4/WebM.');
   $('syncBadge').textContent='● Ошибка ссылки';videoSync=wasSync;
 }
 
