@@ -114,6 +114,10 @@ input:focus,textarea:focus,select:focus{border-color:#a47aff}
 .sources-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}.source-card{border:1px solid var(--line);border-radius:14px;padding:12px;background:#17142b}.source-card b{display:block;font-size:12px;margin-bottom:6px}.source-card p{color:var(--muted);font-size:11px;line-height:1.45;margin:0 0 9px}.source-card a{display:inline-block;color:#d9c2ff;font-size:11px;font-weight:800;text-decoration:none;padding:8px 10px;border:1px solid #8e69cb66;border-radius:10px}@media(max-width:360px){.sources-grid{grid-template-columns:1fr}}
 .player-caption{padding:12px 14px;background:#151321;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .player-caption strong{font-size:13px}.player-caption span{font-size:10px;color:var(--muted)}
+.add-media-actions{display:flex;justify-content:center;margin:14px 0}
+.add-media-actions button{width:100%;max-width:420px}
+#addMediaPanel{animation:mediaPanelIn .18s ease-out}
+@keyframes mediaPanelIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 .watch-tools{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 .watch-tools button{flex:1;min-width:95px}
 .messages{height:210px;overflow:auto;padding:9px;border-radius:14px;background:#0d0b16}
@@ -244,9 +248,13 @@ input:focus,textarea:focus,select:focus{border-color:#a47aff}
         <div class="room-chat-compose"><input id="chatInput" placeholder="Напиши сообщение..." maxlength="2000"><button onclick="sendChat()" aria-label="Отправить">➤</button></div>
       </aside>
     </div>
-    <div class="panel">
-      <div class="section-head"><h2>Добавить видео</h2><span class="hint">YouTube · RUTUBE · MP4</span></div>
-      <input id="movieUrl" placeholder="Вставь ссылку на YouTube, RUTUBE или MP4">
+    <div class="add-media-actions">
+      <button class="secondary" id="openAddMediaButton" type="button" onclick="toggleAddMedia(true)">＋ Добавить видео или ссылку</button>
+    </div>
+    <div class="panel hidden" id="addMediaPanel">
+      <div class="section-head"><h2>Добавить видео</h2><button class="ghost" type="button" onclick="toggleAddMedia(false)">✕ Закрыть</button></div>
+      <span class="hint">YouTube · RUTUBE · MP4 · WebM</span>
+      <input id="movieUrl" placeholder="Вставь ссылку на видео">
       <button style="width:100%" onclick="setMovie()">Запустить для комнаты</button>
       <div class="small" style="margin-top:7px">Используй видео, которые разрешено встраивать. Платные сервисы могут требовать отдельную подписку и не всегда поддерживают встроенный просмотр.</div>
     </div>
@@ -1092,6 +1100,18 @@ window.addEventListener('message',e=>{
   }
 });
 
+function toggleAddMedia(open) {
+  const panel=$('addMediaPanel');
+  const button=$('openAddMediaButton');
+  if(!panel||!button)return;
+  panel.classList.toggle('hidden',!open);
+  button.classList.toggle('hidden',!!open);
+  if(open) {
+    $('movieUrl').focus();
+    panel.scrollIntoView({behavior:'smooth',block:'center'});
+  }
+}
+
 async function setMovie() {
   if(!currentRoom) return status('Сначала войди в комнату.');
 
@@ -1101,7 +1121,9 @@ async function setMovie() {
   try {
     await api('/api/rooms/'+encodeURIComponent(currentRoom)+'/movie','POST',{url});
     loadMovie(url);
-    status('Ссылка отправлена участникам комнаты.');
+    $('movieUrl').value='';
+    toggleAddMedia(false);
+    status('Видео добавлено и отправлено участникам комнаты.');
   } catch(e) {
     status(e.message);
   }
