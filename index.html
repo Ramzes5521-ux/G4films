@@ -221,6 +221,14 @@ textarea { min-height: 84px; }
 }
 video { width: 100%; background: #000; border-radius: 14px; max-height: 65vh; }
 #youtubeBox iframe { width: 100%; aspect-ratio: 16/9; border: 0; border-radius: 14px; }
+.sources-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.source-card { border:1px solid var(--line); border-radius:14px; padding:12px; background:#17142b; }
+.source-card b { display:block; font-size:12px; margin-bottom:6px; }
+.source-card p { color:var(--muted); font-size:10px; line-height:1.45; margin:0 0 9px; }
+.source-card a,.source-open { display:inline-block; color:#d9c2ff; font-size:11px; font-weight:800; text-decoration:none; padding:8px 10px; border:1px solid #8e69cb66; border-radius:10px; }
+#externalSource { margin-top:10px; padding:12px; border:1px solid var(--line); border-radius:12px; background:#17142b; }
+#externalSource p { font-size:11px; color:var(--muted); margin:0 0 9px; }
+@media(max-width:360px) { .sources-grid { grid-template-columns:1fr; } }
 .empty { text-align: center; padding: 25px; color: var(--muted); border: 1px dashed var(--line); border-radius: 14px; }
 .badge { display: inline-block; background: #7548e9; border-radius: 20px; padding: 4px 8px; font-size: 10px; }
 #adminPanel { border-color: #b36bff66; }
@@ -333,6 +341,11 @@ body.msx-open main.wrap {
   <input id="catalogSearch" placeholder="⌕ Найти фильм..." oninput="scheduleSearch()">
   <select id="genreFilter" onchange="loadCatalog()"><option value="">Все жанры</option></select>
   <button class="secondary" onclick="loadCatalog()">Обновить</button>
+  <div class="panel source-panel">
+    <div class="section-head"><h2>Проверенные источники</h2><span class="hint">Официальные площадки</span></div>
+    <p class="small" id="sourcesNotice">Ссылки ведут на каталоги правообладателей и открытых архивов. Бесплатность, права на конкретный фильм и возможность встраивания проверяются отдельно.</p>
+    <div id="sourcesGrid" class="sources-grid"><div class="empty">Загружаем источники...</div></div>
+  </div>
   <div id="catalogGrid" class="grid" style="margin-top:14px"></div>
   <div id="catalogEmpty" class="empty hidden">Фильмы пока не добавлены.</div>
 </section>
@@ -384,6 +397,10 @@ body.msx-open main.wrap {
     <button onclick="setMovie()">Запустить ссылку для комнаты</button>
     <video id="video" controls playsinline preload="metadata" class="hidden"></video>
     <div id="youtubeBox"></div>
+    <div id="externalSource" class="hidden">
+      <p>Этот фильм размещён на внешней площадке. G4films не перехватывает и не обходит ограничения её плеера.</p>
+      <a id="externalSourceLink" class="source-open" href="#" target="_blank" rel="noopener noreferrer">Открыть официальный источник ↗</a>
+    </div>
     <div class="small">Синхронизация работает только для прямых видеоссылок, поддерживаемых браузером.</div>
   </div>
 </section>
@@ -511,7 +528,7 @@ function go(page) {
 
   if(page === 'rooms') loadRooms();
   if(page === 'profile') renderFavorites();
-  if(page === 'catalog') loadCatalog();
+  if(page === 'catalog') { loadCatalog(); loadSources(); }
   if(page === 'chat' && !currentRoom) {
     status('Сначала войди в комнату, чтобы пользоваться чатом.');
   }
@@ -619,6 +636,33 @@ function renderRails() {
   if(!movies.length) {
     $('popularRail').innerHTML = '<div class="empty">Добавь фильмы через админ-панель.</div>';
     $('newRail').innerHTML = '<div class="empty">Каталог пока пуст.</div>';
+  }
+}
+
+async function loadSources() {
+  if(!initData || !$('sourcesGrid')) return;
+  const grid = $('sourcesGrid');
+  try {
+    const data = await api('/api/sources');
+    grid.innerHTML = '';
+    (data.sources || []).forEach(source => {
+      const item = document.createElement('article');
+      item.className = 'source-card';
+      const title = document.createElement('b');
+      title.textContent = source.name;
+      const description = document.createElement('p');
+      description.textContent = source.description;
+      const link = document.createElement('a');
+      link.href = source.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = 'Открыть каталог ↗';
+      item.append(title, description, link);
+      grid.appendChild(item);
+    });
+    $('sourcesNotice').textContent = data.notice || 'Права проверяются отдельно для каждого фильма.';
+  } catch(e) {
+    grid.innerHTML = '<div class="empty">Не удалось загрузить список источников: '+esc(e.message)+'</div>';
   }
 }
 
@@ -947,6 +991,8 @@ function loadMovie(url) {
   if(!url) return;
 
   currentMovie = url;
+  $('externalSource').classList.add('hidden');
+  $('externalSourceLink').removeAttribute('href');
   const v = $('video');
 
   v.pause();
@@ -974,7 +1020,15 @@ function loadMovie(url) {
   }
 
   v.classList.add('hidden');
-  status('Не удалось распознать ссылку. Нужна прямая ссылка на видео или YouTube.');
+  try {
+    const parsed = new URL(url);
+    if(!['http:','https:'].includes(parsed.protocol)) throw Error('Недопустимый протокол');
+    $('externalSourceLink').href = parsed.href;
+    $('externalSource').classList.remove('hidden');
+    status('Для этого источника доступен переход на официальную страницу. Синхронизация внешнего плеера не поддерживается.');
+  } catch(e) {
+    status('Некорректная ссылка на источник.');
+  }
 }
 
 async function setMovie() {
