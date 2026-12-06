@@ -1003,6 +1003,7 @@ function loadMovie(url) {
   if(ytPlayer) { try { ytPlayer.destroy(); } catch(e) {} ytPlayer=null; }
   $('youtubeBox').innerHTML = '';
   pendingYoutubeId = null;
+  pendingPlayback = null;
   ytLastSample = null;
 
   if(direct(url)) {
@@ -1085,7 +1086,10 @@ async function pollEvents() {
 
       if(e.type === 'movie' && d.url) {
         $('movieUrl').value = d.url;
-        if(d.url !== currentMovie) loadMovie(d.url);
+        if(d.url !== currentMovie) {
+          loadMovie(d.url);
+          applyPlayback({playing:false,position:0,updated:Date.now()/1000});
+        }
       }
 
       // Автор события берётся из e.user_id, а не из e.data.
@@ -1148,12 +1152,15 @@ async function sendPlayback() {
 }
 
 setInterval(()=>{
-  if(!currentRoom || !ytPlayer || Number(me?.id)!==roomOwnerId || ytPlayer.getPlayerState()!==YT.PlayerState.PLAYING) return;
+  if(!currentRoom || !ytPlayer || Number(me?.id)!==roomOwnerId) return;
   const now=Date.now(), time=ytPlayer.getCurrentTime()||0;
+  const playing=ytPlayer.getPlayerState()===YT.PlayerState.PLAYING;
   if(ytLastSample) {
     const elapsed=(now-ytLastSample.stamp)/1000;
-    const drift=Math.abs((time-ytLastSample.time)-elapsed);
-    if(drift>2.2) sendPlayback();
+    const drift=playing
+      ? Math.abs((time-ytLastSample.time)-elapsed)
+      : Math.abs(time-ytLastSample.time);
+    if(drift>(playing?2.2:1.5)) sendPlayback();
   }
   ytLastSample={time,stamp:now};
 },1200);
