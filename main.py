@@ -274,8 +274,8 @@ def telegram_user():
         # Telegram Web App validation:
         # secret_key = HMAC_SHA256(key="WebAppData", message=bot_token)
         secret = hmac.new(
-            TOKEN.encode(),
             b'WebAppData',
+            TOKEN.encode(),
             hashlib.sha256
         ).digest()
 
