@@ -233,6 +233,7 @@ let ytApiLoading = false;
 let pendingYoutubeId = null;
 let pendingPlayback = null;
 let rutubeFrame = null;
+let rutubeReady = false;
 let rutubeState = {playing:false,position:0,ad:false};
 let localStream = null;
 let voiceOn = false;
@@ -769,7 +770,7 @@ function mountYoutubePlayer() {
 
 function postRutube(type,data={}) {
   if(!rutubeFrame?.contentWindow)return;
-  rutubeFrame.contentWindow.postMessage({type,data},'*');
+  rutubeFrame.contentWindow.postMessage(JSON.stringify({type,data}),'*');
 }
 
 function loadMovie(url) {
@@ -780,7 +781,7 @@ function loadMovie(url) {
   v.pause();v.removeAttribute('src');v.load();
   if(ytPlayer){try{ytPlayer.destroy();}catch(e){}ytPlayer=null;}
   $('youtubeBox').innerHTML='';
-  rutubeFrame=null;pendingYoutubeId=null;pendingPlayback=null;
+  rutubeFrame=null;rutubeReady=false;pendingYoutubeId=null;pendingPlayback=null;
   $('nowPlaying').textContent=(movies.find(m=>m.url===url)?.title)||'Совместный просмотр';
   $('syncBadge').textContent='● Подключение';
 
@@ -822,7 +823,10 @@ window.addEventListener('message',e=>{
   if(m.type==='player:adStart')rutubeState.ad=true;
   if(m.type==='player:adEnd')rutubeState.ad=false;
   if(m.type==='player:error')status('Ошибка RUTUBE: '+String(d.text||d.code||'неизвестно'));
-  if(m.type==='player:ready')$('syncBadge').textContent='● RUTUBE готов';
+  if(m.type==='player:ready') {
+    rutubeReady=true;$('syncBadge').textContent='● RUTUBE готов';
+    if(pendingPlayback){const state=pendingPlayback;pendingPlayback=null;applyPlayback(state);}
+  }
 });
 
 async function setMovie() {
@@ -945,9 +949,12 @@ function applyPlayback(d) {
       else if(!d.playing&&ytPlayer.getPlayerState()===YT.PlayerState.PLAYING)ytPlayer.pauseVideo();
     }
   } else if(rutubeId(currentMovie)&&rutubeFrame) {
+    if(!rutubeReady) pendingPlayback=d;
+    else {
     if(Math.abs(rutubeState.position-p)>1.8)postRutube('player:setCurrentTime',{time:p});
     if(d.playing&&!rutubeState.playing)postRutube('player:play');
     else if(!d.playing&&rutubeState.playing)postRutube('player:pause');
+    }
   }
   setTimeout(()=>videoSync=false,1100);
 }
