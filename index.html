@@ -581,14 +581,23 @@ async function init() {
     loadRooms();
 
     const startParam = tg?.initDataUnsafe?.start_param || '';
-    if(startParam.startsWith('join_')) {
-      const code = startParam.slice(5).trim();
-      if(!code || code.length > 64) {
+    const query = new URLSearchParams(window.location.search);
+    const queryJoin = (query.get('join') || '').trim();
+    const openRooms = query.get('page') === 'rooms' || startParam === 'rooms';
+    const inviteCode = startParam.startsWith('join_')
+      ? startParam.slice(5).trim()
+      : queryJoin;
+
+    if(inviteCode) {
+      if(inviteCode.length > 64) {
         status('Ссылка-приглашение некорректна.');
       } else {
-        $('joinCode').value = code;
-        await joinFromInvite(code);
+        $('joinCode').value = inviteCode;
+        await joinFromInvite(inviteCode);
       }
+    } else if(openRooms) {
+      go('rooms');
+      status('Открыт раздел комнат.');
     } else {
       status('Добро пожаловать в G4films!');
     }
