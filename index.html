@@ -4,56 +4,113 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>G4films</title>
+<meta name="theme-color" content="#08090e">
+<title>G4films — Watch Party</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#080b14;color:#fff;font-family:Arial,sans-serif}
-header{padding:22px 18px;background:linear-gradient(135deg,#171b38,#101326);border-bottom:1px solid #30365b}
-.logo{font-size:29px;font-weight:900;color:#a78bfa}
-.sub{color:#9299b8;font-size:12px;margin-top:5px}
-main{padding:16px;max-width:650px;margin:auto}
-h2{font-size:18px;margin:12px 0}
-.card{background:#14192b;border:1px solid #292f4d;border-radius:15px;padding:15px;margin-bottom:12px}
-input,select{width:100%;padding:13px;margin:6px 0;background:#0b1020;color:white;border:1px solid #343b5e;border-radius:9px;font-size:15px}
-button{border:0;border-radius:10px;padding:13px 15px;background:#7655ed;color:white;font-weight:bold;font-size:14px;margin:5px 3px 5px 0}
-button.secondary{background:#252c49}
-button.danger{background:#a33c59}
-button:disabled{opacity:.5}
-.small{font-size:12px;color:#a4abc5}
-.status{color:#a78bfa;font-size:13px;margin:10px 0;overflow-wrap:anywhere}
+:root{--bg:#08090e;--panel:#12141d;--panel2:#191c28;--line:#292d3c;--gold:#d8b875;--muted:#9297a8;--red:#a84b5c}
+body{margin:0;background:var(--bg);color:#f5f5f7;font-family:Arial,sans-serif}
+header{padding:23px 18px 18px;background:linear-gradient(130deg,#20202b,#10111a 65%,#282019);border-bottom:1px solid #34313a}
+.logo{font-size:29px;font-weight:900;letter-spacing:1px;color:var(--gold)}
+.sub{font-size:10px;letter-spacing:3px;color:#a6a7b2;margin-top:6px}
+main{padding:15px;max-width:760px;margin:auto;padding-bottom:45px}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin:15px 0;padding-bottom:5px}
+.tabs button{flex:1;min-width:76px;font-size:12px;padding:12px 8px;white-space:nowrap}
+button{border:1px solid transparent;border-radius:10px;padding:12px 14px;background:var(--gold);color:#17130d;font-weight:bold;font-size:13px;margin:4px 3px 4px 0}
+button.secondary{background:#242735;color:#eee;border-color:#343849}
+button.danger{background:#713442;color:white}
+button:disabled{opacity:.45}
+input,select,textarea{width:100%;padding:13px;margin:6px 0;background:#0c0e15;color:white;border:1px solid #303443;border-radius:10px;font-size:14px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--gold)}
+textarea{min-height:75px;resize:vertical}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:15px;margin-bottom:13px}
+h2{font-size:17px;margin:5px 0 13px}
+h3{font-size:15px;margin:8px 0}
+.small{font-size:11px;color:var(--muted);line-height:1.5}
+.status{color:var(--gold);font-size:12px;margin:12px 0;overflow-wrap:anywhere;line-height:1.5}
 .hidden{display:none!important}
-#video{width:100%;background:#000;border-radius:12px;max-height:300px}
-#youtubeFrame{width:100%;height:230px;border:0;border-radius:12px;background:#000}
-#chatMessages{height:180px;overflow:auto;background:#0b1020;border-radius:10px;padding:10px;font-size:13px}
-.message{padding:7px 0;border-bottom:1px solid #252b43;overflow-wrap:anywhere}
-.members{display:flex;flex-wrap:wrap;gap:7px}
-.member{padding:7px 10px;background:#242b48;border-radius:20px;font-size:12px}
-.tabs{display:flex;gap:7px;flex-wrap:wrap;margin:15px 0}
-.tabs button{flex:1}
-.row{display:flex;gap:6px;align-items:center}
+.row{display:flex;gap:7px;align-items:center}
 .row input{flex:1;min-width:0}
 .row button{flex-shrink:0}
+.tabs button.active{background:var(--gold);color:#17130d}
+.tabs button:not(.active){background:#202330;color:#d4d5dc}
+.catalog-tools{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.catalog-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.movie-card{background:#151823;border:1px solid #2b2e3b;border-radius:13px;overflow:hidden;min-width:0}
+.poster{width:100%;aspect-ratio:2/3;object-fit:cover;background:#202330;display:block}
+.poster-empty{aspect-ratio:2/3;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#292b38,#11131b);font-size:38px}
+.movie-info{padding:10px}
+.movie-title{font-size:13px;font-weight:bold;line-height:1.35;min-height:34px;overflow-wrap:anywhere}
+.movie-genre{font-size:10px;color:var(--gold);margin:6px 0}
+.movie-desc{font-size:11px;color:var(--muted);line-height:1.4;margin:6px 0;overflow-wrap:anywhere}
+.movie-actions{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.movie-actions button{font-size:10px;padding:9px 8px;margin:0;flex:1}
+#video{width:100%;background:#000;border-radius:12px;max-height:300px}
+#youtubeFrame{width:100%;height:230px;border:0;border-radius:12px;background:#000}
+#chatMessages{height:190px;overflow:auto;background:#0b0d14;border-radius:10px;padding:10px;font-size:13px}
+.message{padding:8px 0;border-bottom:1px solid #252938;overflow-wrap:anywhere}
+.members{display:flex;flex-wrap:wrap;gap:7px}
+.member{padding:7px 10px;background:#242735;border-radius:20px;font-size:11px}
+.badge{display:inline-block;font-size:10px;color:#17130d;background:var(--gold);padding:4px 7px;border-radius:6px;margin-left:5px}
+.empty{text-align:center;padding:25px 10px;color:var(--muted);font-size:13px}
+.separator{height:1px;background:var(--line);margin:13px 0}
+#voiceStatus{overflow-wrap:anywhere}
 </style>
 </head>
 <body>
 <header>
- <div class="logo">🎬 G4films</div>
- <div class="sub">WATCH PARTY • MOVIES • FRIENDS</div>
+ <div class="logo">🎬 G4FILMS</div>
+ <div class="sub">YOUR PRIVATE CINEMA</div>
 </header>
 
 <main>
  <div id="authWarning" class="card hidden">
-  Открой G4films через Telegram, используя кнопку Open App в профиле бота.
+  <h2>Открой G4films в Telegram</h2>
+  Запусти приложение через кнопку Open App в профиле @G4filmsBot.
  </div>
 
  <div class="tabs">
-  <button onclick="showTab('rooms')">🍿 Комнаты</button>
-  <button onclick="showTab('watch')">🎬 Просмотр</button>
-  <button onclick="showTab('chat')">💬 Чат</button>
+  <button class="active" data-tab="catalog" onclick="showTab('catalog')">🎞 Каталог</button>
+  <button data-tab="rooms" onclick="showTab('rooms')">🍿 Комнаты</button>
+  <button data-tab="watch" onclick="showTab('watch')">▶ Просмотр</button>
+  <button data-tab="chat" onclick="showTab('chat')">💬 Чат</button>
  </div>
 
- <section id="rooms">
+ <section id="catalog">
+  <div class="card">
+   <h2>Кинотека G4films</h2>
+   <div class="small">Общий каталог фильмов для всех участников</div>
+   <input id="catalogSearch" placeholder="🔎 Найти фильм..." oninput="scheduleCatalogSearch()">
+   <div class="catalog-tools">
+    <select id="genreFilter" onchange="loadCatalog()">
+     <option value="">Все жанры</option>
+    </select>
+    <button class="secondary" onclick="loadCatalog()">Обновить</button>
+   </div>
+   <div id="catalogCount" class="small"></div>
+  </div>
+
+  <div id="adminPanel" class="card hidden">
+   <h2>⚙️ Управление каталогом <span class="badge">ADMIN</span></h2>
+   <div class="small">Только администратор может добавлять, изменять и удалять фильмы.</div>
+   <input id="filmTitle" maxlength="150" placeholder="Название фильма">
+   <input id="filmGenre" maxlength="60" placeholder="Жанр">
+   <input id="filmPoster" placeholder="Ссылка на постер (необязательно)">
+   <input id="filmUrl" placeholder="Ссылка на MP4 или YouTube">
+   <textarea id="filmDescription" maxlength="1000" placeholder="Описание фильма"></textarea>
+   <div class="row">
+    <button id="saveFilmButton" onclick="saveFilm()">Добавить фильм</button>
+    <button class="secondary hidden" id="cancelEditButton" onclick="cancelEdit()">Отмена</button>
+   </div>
+   <div id="adminStatus" class="small"></div>
+  </div>
+
+  <div id="catalogGrid" class="catalog-grid"></div>
+  <div id="catalogEmpty" class="empty hidden">Фильмы пока не добавлены.</div>
+ </section>
+
+ <section id="rooms" class="hidden">
   <div class="card">
    <h2>Создать комнату</h2>
    <input id="roomName" maxlength="60" placeholder="Название комнаты">
@@ -102,7 +159,7 @@ button:disabled{opacity:.5}
    <div id="voiceStatus" class="status">Голосовая связь выключена.</div>
    <button onclick="startVoice()">Включить микрофон</button>
    <button class="danger" onclick="stopVoice()">Отключить микрофон</button>
-   <div class="small">Разреши доступ к микрофону в Telegram. Для некоторых сетей потребуется TURN-сервер.</div>
+   <div class="small">Для работы голосовой связи нужно разрешить доступ к микрофону. В некоторых сетях потребуется TURN-сервер.</div>
   </div>
  </section>
 
@@ -127,28 +184,29 @@ button:disabled{opacity:.5}
 </main>
 
 <script>
-const tg = window.Telegram?.WebApp;
-if(tg){
- tg.ready();
- tg.expand();
-}
+const tg=window.Telegram?.WebApp;
+if(tg){tg.ready();tg.expand();}
 
-const API = "https://g4films.fadehost.app";
-const initData = tg?.initData || "";
-const me = tg?.initDataUnsafe?.user || null;
+const API="https://g4films.fadehost.app";
+const initData=tg?.initData||"";
+const me=tg?.initDataUnsafe?.user||null;
 
-let currentRoom = null;
-let eventCursor = 0;
-let pollTimer = null;
-let localStream = null;
-let peers = {};
-let videoSync = false;
-let currentMovie = "";
-let lastPlaybackEvent = 0;
+let currentRoom=null;
+let eventCursor=0;
+let pollTimer=null;
+let localStream=null;
+let peers={};
+let videoSync=false;
+let currentMovie="";
+let editingFilmId=null;
+let catalogTimer=null;
 
 function showTab(id){
- ["rooms","watch","chat"].forEach(x=>{
+ ["catalog","rooms","watch","chat"].forEach(x=>{
   document.getElementById(x).classList.toggle("hidden",x!==id);
+ });
+ document.querySelectorAll("[data-tab]").forEach(b=>{
+  b.classList.toggle("active",b.dataset.tab===id);
  });
 }
 
@@ -157,7 +215,7 @@ function status(message){
 }
 
 function requireAuth(){
- if(!initData || !me){
+ if(!initData||!me){
   document.getElementById("authWarning").classList.remove("hidden");
   status("Открой приложение внутри Telegram.");
   return false;
@@ -167,106 +225,275 @@ function requireAuth(){
 
 async function api(path,method="GET",data=null){
  if(!initData)throw new Error("Открой G4films внутри Telegram.");
-
- const options={
-  method,
-  headers:{
-   "X-Telegram-Init-Data":initData
-  }
- };
-
+ const options={method,headers:{"X-Telegram-Init-Data":initData}};
  if(data!==null){
   options.headers["Content-Type"]="application/json";
   options.body=JSON.stringify(data);
  }
-
  const response=await fetch(API+path,options);
  const result=await response.json().catch(()=>({}));
-
- if(!response.ok){
-  throw new Error(result.error||"Ошибка сервера: "+response.status);
- }
+ if(!response.ok)throw new Error(result.error||"Ошибка сервера: "+response.status);
  return result;
 }
 
-async function createRoom(){
+/* ПРОФИЛЬ И АДМИНИСТРАТОР */
+
+async function loadProfile(){
+ const data=await api("/api/me");
+ if(data.is_admin){
+  document.getElementById("adminPanel").classList.remove("hidden");
+ }
+}
+
+/* ОБЩИЙ КАТАЛОГ */
+
+function scheduleCatalogSearch(){
+ clearTimeout(catalogTimer);
+ catalogTimer=setTimeout(loadCatalog,350);
+}
+
+async function loadCatalog(){
  if(!requireAuth())return;
+ const grid=document.getElementById("catalogGrid");
+ grid.innerHTML='<div class="empty">Загружаем кинотеку...</div>';
+ try{
+  const q=document.getElementById("catalogSearch").value.trim();
+  const genre=document.getElementById("genreFilter").value;
+  const params=new URLSearchParams();
+  if(q)params.set("q",q);
+  if(genre)params.set("genre",genre);
+  const data=await api("/api/catalog?"+params.toString());
 
- const isPrivate=document.getElementById("roomPrivate").value==="1";
- const password=document.getElementById("roomPassword").value;
+  const genres=data.genres||[];
+  const filter=document.getElementById("genreFilter");
+  const previous=filter.value;
+  filter.innerHTML="";
+  const all=document.createElement("option");
+  all.value="";
+  all.textContent="Все жанры";
+  filter.appendChild(all);
+  genres.forEach(g=>{
+   const option=document.createElement("option");
+   option.value=g;
+   option.textContent=g;
+   filter.appendChild(option);
+  });
+  if(genres.includes(previous))filter.value=previous;
 
- if(isPrivate && !password){
-  status("Придумай пароль для приватной комнаты.");
+  grid.innerHTML="";
+  const movies=data.movies||[];
+  document.getElementById("catalogCount").textContent="Фильмов в подборке: "+movies.length;
+  document.getElementById("catalogEmpty").classList.toggle("hidden",movies.length!==0);
+
+  movies.forEach(movie=>grid.appendChild(createMovieCard(movie)));
+ }catch(e){
+  grid.innerHTML="";
+  document.getElementById("catalogEmpty").classList.remove("hidden");
+  document.getElementById("catalogEmpty").textContent="Не удалось загрузить каталог: "+e.message;
+ }
+}
+
+function createMovieCard(movie){
+ const card=document.createElement("article");
+ card.className="movie-card";
+
+ if(movie.poster){
+  const img=document.createElement("img");
+  img.className="poster";
+  img.loading="lazy";
+  img.alt=movie.title||"Постер фильма";
+  img.src=movie.poster;
+  img.onerror=()=>{img.replaceWith(makePosterPlaceholder());};
+  card.appendChild(img);
+ }else{
+  card.appendChild(makePosterPlaceholder());
+ }
+
+ const info=document.createElement("div");
+ info.className="movie-info";
+
+ const title=document.createElement("div");
+ title.className="movie-title";
+ title.textContent=movie.title||"Без названия";
+ info.appendChild(title);
+
+ if(movie.genre){
+  const genre=document.createElement("div");
+  genre.className="movie-genre";
+  genre.textContent=movie.genre;
+  info.appendChild(genre);
+ }
+
+ if(movie.description){
+  const desc=document.createElement("div");
+  desc.className="movie-desc";
+  desc.textContent=movie.description;
+  info.appendChild(desc);
+ }
+
+ const actions=document.createElement("div");
+ actions.className="movie-actions";
+
+ const watch=document.createElement("button");
+ watch.textContent="▶ Смотреть";
+ watch.onclick=()=>watchCatalogMovie(movie);
+ actions.appendChild(watch);
+
+ if(isAdmin){
+  const edit=document.createElement("button");
+  edit.className="secondary";
+  edit.textContent="Изменить";
+  edit.onclick=()=>editFilm(movie);
+  actions.appendChild(edit);
+
+  const del=document.createElement("button");
+  del.className="danger";
+  del.textContent="Удалить";
+  del.onclick=()=>deleteFilm(movie);
+  actions.appendChild(del);
+ }
+
+ info.appendChild(actions);
+ card.appendChild(info);
+ return card;
+}
+
+function makePosterPlaceholder(){
+ const div=document.createElement("div");
+ div.className="poster-empty";
+ div.textContent="🎬";
+ return div;
+}
+
+function watchCatalogMovie(movie){
+ document.getElementById("movieUrl").value=movie.url;
+ if(currentRoom){
+  setMovie();
+ }else{
+  loadMovie(movie.url);
+  showTab("watch");
+  status("Фильм открыт. Для совместного просмотра сначала создай или открой комнату.");
+ }
+}
+
+let isAdmin=false;
+
+async function saveFilm(){
+ if(!isAdmin)return;
+ const title=document.getElementById("filmTitle").value.trim();
+ const url=document.getElementById("filmUrl").value.trim();
+ if(!title||!url){
+  document.getElementById("adminStatus").textContent="Укажи название и ссылку на фильм.";
   return;
  }
 
+ const data={
+  title:title,
+  genre:document.getElementById("filmGenre").value.trim(),
+  poster:document.getElementById("filmPoster").value.trim(),
+  url:url,
+  description:document.getElementById("filmDescription").value.trim()
+ };
+
+ try{
+  if(editingFilmId){
+   await api("/api/catalog/"+editingFilmId,"PUT",data);
+   document.getElementById("adminStatus").textContent="Фильм обновлён.";
+  }else{
+   await api("/api/catalog","POST",data);
+   document.getElementById("adminStatus").textContent="Фильм добавлен в общий каталог.";
+  }
+  cancelEdit();
+  await loadCatalog();
+ }catch(e){
+  document.getElementById("adminStatus").textContent=e.message;
+ }
+}
+
+function editFilm(movie){
+ editingFilmId=movie.id;
+ document.getElementById("filmTitle").value=movie.title||"";
+ document.getElementById("filmGenre").value=movie.genre||"";
+ document.getElementById("filmPoster").value=movie.poster||"";
+ document.getElementById("filmUrl").value=movie.url||"";
+ document.getElementById("filmDescription").value=movie.description||"";
+ document.getElementById("saveFilmButton").textContent="Сохранить изменения";
+ document.getElementById("cancelEditButton").classList.remove("hidden");
+ document.getElementById("adminPanel").scrollIntoView({behavior:"smooth"});
+}
+
+function cancelEdit(){
+ editingFilmId=null;
+ ["filmTitle","filmGenre","filmPoster","filmUrl","filmDescription"].forEach(id=>{
+  document.getElementById(id).value="";
+ });
+ document.getElementById("saveFilmButton").textContent="Добавить фильм";
+ document.getElementById("cancelEditButton").classList.add("hidden");
+}
+
+async function deleteFilm(movie){
+ if(!isAdmin)return;
+ if(!confirm('Удалить фильм "'+movie.title+'"?'))return;
+ try{
+  await api("/api/catalog/"+movie.id,"DELETE");
+  status("Фильм удалён из каталога.");
+  await loadCatalog();
+ }catch(e){
+  status(e.message);
+ }
+}
+
+/* КОМНАТЫ */
+
+async function createRoom(){
+ if(!requireAuth())return;
+ const isPrivate=document.getElementById("roomPrivate").value==="1";
+ const password=document.getElementById("roomPassword").value;
+ if(isPrivate&&!password){status("Придумай пароль для приватной комнаты.");return;}
  try{
   const result=await api("/api/rooms","POST",{
    name:document.getElementById("roomName").value.trim()||"Комната G4films",
-   private:isPrivate,
-   password:password
+   private:isPrivate,password:password
   });
-
   document.getElementById("joinCode").value=result.code;
   await enterRoom(result.code);
   showTab("watch");
   status("Комната создана!");
- }catch(e){
-  status(e.message);
- }
+ }catch(e){status(e.message);}
 }
 
 async function joinRoom(){
  if(!requireAuth())return;
-
  const code=document.getElementById("joinCode").value.trim();
- if(!code){
-  status("Введи код комнаты.");
-  return;
- }
-
+ if(!code){status("Введи код комнаты.");return;}
  try{
   await api("/api/rooms/"+encodeURIComponent(code)+"/join","POST",{
    password:document.getElementById("joinPassword").value
   });
-
   await enterRoom(code);
   showTab("watch");
   status("Ты присоединился к комнате!");
- }catch(e){
-  status(e.message);
- }
+ }catch(e){status(e.message);}
 }
 
 async function enterRoom(code){
  currentRoom=code;
  eventCursor=0;
- lastPlaybackEvent=0;
-
  document.getElementById("chatMessages").innerHTML="";
  document.getElementById("roomInfo").textContent="Загружаем комнату...";
-
  await refreshRoom();
-
  if(pollTimer)clearInterval(pollTimer);
  pollTimer=setInterval(pollEvents,1500);
-
  await pollEvents();
 }
 
 async function loadRooms(){
  if(!requireAuth())return;
-
  try{
   const rooms=await api("/api/rooms");
   const list=document.getElementById("roomList");
   list.innerHTML="";
-
-  if(!rooms.length){
-   list.textContent="Пока нет открытых комнат.";
-   return;
-  }
-
+  if(!rooms.length){list.textContent="Пока нет открытых комнат.";return;}
   rooms.forEach(room=>{
    const button=document.createElement("button");
    button.className="secondary";
@@ -277,49 +504,33 @@ async function loadRooms(){
    };
    list.appendChild(button);
   });
- }catch(e){
-  status(e.message);
- }
+ }catch(e){status(e.message);}
 }
 
 async function refreshRoom(){
  if(!currentRoom)return;
-
  try{
   const data=await api("/api/rooms/"+encodeURIComponent(currentRoom));
-
   document.getElementById("roomInfo").textContent=data.name+" · "+data.code;
-
   const members=document.getElementById("members");
   members.innerHTML="";
-
   (data.members||[]).forEach(member=>{
    const span=document.createElement("span");
    span.className="member";
    span.textContent=member.username||"Участник";
    members.appendChild(span);
   });
-
-  if(data.movie && data.movie!==currentMovie){
-   loadMovie(data.movie);
-  }
-
-  if(data.movie){
-   applyPlayback(data);
-  }
- }catch(e){
-  status(e.message);
- }
+  if(data.movie&&data.movie!==currentMovie)loadMovie(data.movie);
+  if(data.movie)applyPlayback(data);
+ }catch(e){status(e.message);}
 }
+
+/* ВИДЕО */
 
 function getYouTubeId(url){
  try{
   const u=new URL(url);
-
-  if(u.hostname==="youtu.be" || u.hostname==="www.youtu.be"){
-   return u.pathname.slice(1).split("/")[0];
-  }
-
+  if(u.hostname==="youtu.be"||u.hostname==="www.youtu.be")return u.pathname.slice(1).split("/")[0];
   if(u.hostname.includes("youtube.com")){
    if(u.pathname==="/watch")return u.searchParams.get("v");
    if(u.pathname.startsWith("/embed/"))return u.pathname.split("/")[2];
@@ -335,30 +546,22 @@ function isDirectVideo(url){
 
 function loadMovie(url){
  if(!url)return;
-
  currentMovie=url;
-
  const video=document.getElementById("video");
  const youtubeBox=document.getElementById("youtubeBox");
-
  video.pause();
  video.removeAttribute("src");
  video.load();
- video.classList.remove("hidden");
  youtubeBox.innerHTML="";
-
  if(isDirectVideo(url)){
   video.src=url;
   video.classList.remove("hidden");
   video.load();
   return;
  }
-
  const id=getYouTubeId(url);
-
  if(id){
   video.classList.add("hidden");
-
   const iframe=document.createElement("iframe");
   iframe.id="youtubeFrame";
   iframe.src="https://www.youtube-nocookie.com/embed/"+encodeURIComponent(id);
@@ -367,106 +570,66 @@ function loadMovie(url){
   youtubeBox.appendChild(iframe);
   return;
  }
-
  video.classList.add("hidden");
  status("Не удалось распознать ссылку на видео.");
 }
 
 async function setMovie(){
- if(!currentRoom){
-  status("Сначала войди в комнату.");
-  return;
- }
-
+ if(!currentRoom){status("Сначала войди в комнату.");return;}
  const url=document.getElementById("movieUrl").value.trim();
- if(!url){
-  status("Вставь ссылку на фильм.");
-  return;
- }
-
+ if(!url){status("Вставь ссылку на фильм.");return;}
  try{
   await api("/api/rooms/"+encodeURIComponent(currentRoom)+"/movie","POST",{url});
   loadMovie(url);
   status("Фильм добавлен для участников комнаты.");
- }catch(e){
-  status(e.message);
- }
+ }catch(e){status(e.message);}
 }
 
 async function copyInvite(){
  if(!currentRoom)return;
-
- const link="https://t.me/G4filmsBot?start=join_"+currentRoom;
-
+ const link="https://t.me/G4filmsBot?startapp=join_"+currentRoom;
  try{
-  if(navigator.clipboard && navigator.clipboard.writeText){
+  if(navigator.clipboard&&navigator.clipboard.writeText){
    await navigator.clipboard.writeText(link);
    status("Ссылка приглашения скопирована.");
-  }else{
-   prompt("Скопируй ссылку:",link);
-  }
- }catch(e){
-  prompt("Скопируй ссылку:",link);
- }
+  }else{prompt("Скопируй ссылку:",link);}
+ }catch(e){prompt("Скопируй ссылку:",link);}
 }
 
 function leaveRoom(){
- if(pollTimer){
-  clearInterval(pollTimer);
-  pollTimer=null;
- }
-
+ if(pollTimer){clearInterval(pollTimer);pollTimer=null;}
  stopVoice();
-
  currentRoom=null;
  currentMovie="";
  eventCursor=0;
-
  const video=document.getElementById("video");
- video.pause();
- video.removeAttribute("src");
- video.load();
-
+ video.pause();video.removeAttribute("src");video.load();
  document.getElementById("youtubeBox").innerHTML="";
  document.getElementById("members").innerHTML="";
  document.getElementById("chatMessages").innerHTML="";
  document.getElementById("roomInfo").textContent="Ты пока не в комнате.";
-
  showTab("rooms");
  status("Ты вышел из комнаты.");
 }
 
+/* ЧАТ */
+
 async function sendChat(){
  const input=document.getElementById("chatInput");
  const message=input.value.trim();
-
- if(!currentRoom){
-  status("Сначала войди в комнату.");
-  return;
- }
+ if(!currentRoom){status("Сначала войди в комнату.");return;}
  if(!message)return;
-
  try{
   await api("/api/rooms/"+encodeURIComponent(currentRoom)+"/chat","POST",{message});
   input.value="";
- }catch(e){
-  status(e.message);
- }
+ }catch(e){status(e.message);}
 }
 
 async function sendReaction(emoji){
- if(!currentRoom){
-  status("Сначала войди в комнату.");
-  return;
- }
-
+ if(!currentRoom){status("Сначала войди в комнату.");return;}
  try{
-  await api("/api/rooms/"+encodeURIComponent(currentRoom)+"/chat","POST",{
-   message:emoji
-  });
- }catch(e){
-  status(e.message);
- }
+  await api("/api/rooms/"+encodeURIComponent(currentRoom)+"/chat","POST",{message:emoji});
+ }catch(e){status(e.message);}
 }
 
 document.getElementById("chatInput").addEventListener("keydown",e=>{
@@ -482,87 +645,54 @@ function addMessage(name,message){
  box.scrollTop=box.scrollHeight;
 }
 
+/* СОБЫТИЯ И СИНХРОНИЗАЦИЯ */
+
 async function pollEvents(){
  if(!currentRoom)return;
-
  try{
-  const events=await api(
-   "/api/rooms/"+encodeURIComponent(currentRoom)+"/events?since="+eventCursor
-  );
-
+  const events=await api("/api/rooms/"+encodeURIComponent(currentRoom)+"/events?since="+eventCursor);
   for(const event of events){
    eventCursor=Math.max(eventCursor,Number(event.id)||0);
    const d=event.data||{};
-
-   if(event.type==="chat"){
-    addMessage(d.name||"Участник",d.message||"");
-   }
-
-   if(event.type==="movie" && d.url){
+   if(event.type==="chat")addMessage(d.name||"Участник",d.message||"");
+   if(event.type==="movie"&&d.url){
     document.getElementById("movieUrl").value=d.url;
     if(d.url!==currentMovie)loadMovie(d.url);
    }
-
-   if(event.type==="playback" && Number(event.user_id)!==Number(me.id)){
-    applyPlayback(d);
-   }
-
+   if(event.type==="playback"&&Number(d.user_id)!==Number(me.id))applyPlayback(d);
    if(event.type==="joined"){
     await refreshRoom();
-
-    if(localStream && Number(me.id)<Number(event.user_id)){
-     await makeOffer(event.user_id);
-    }
+    if(localStream&&Number(me.id)<Number(event.user_id))await makeOffer(event.user_id);
    }
-
-   if(event.type==="signal" &&
-      Number(d.target)===Number(me.id) &&
-      Number(event.user_id)!==Number(me.id)){
+   if(event.type==="signal"&&Number(d.target)===Number(me.id)&&Number(event.user_id)!==Number(me.id)){
     await handleSignal(event.user_id,d.signal);
    }
   }
- }catch(e){
-  console.log("Polling error:",e);
- }
+ }catch(e){console.log("Polling error:",e);}
 }
 
 function applyPlayback(data){
  if(videoSync)return;
-
  const video=document.getElementById("video");
- if(!video.src || !isDirectVideo(currentMovie))return;
-
+ if(!video.src||!isDirectVideo(currentMovie))return;
  videoSync=true;
-
  const position=Math.max(0,Number(data.position)||0);
-
- if(Number.isFinite(position) &&
-    Math.abs(video.currentTime-position)>1.5){
+ if(Number.isFinite(position)&&Math.abs(video.currentTime-position)>1.5){
   try{video.currentTime=position;}catch(e){}
  }
-
- if(data.playing && video.paused){
-  video.play().catch(()=>{});
- }else if(!data.playing && !video.paused){
-  video.pause();
- }
-
+ if(data.playing&&video.paused)video.play().catch(()=>{});
+ else if(!data.playing&&!video.paused)video.pause();
  setTimeout(()=>{videoSync=false;},700);
 }
 
 async function sendPlayback(){
- if(!currentRoom || videoSync || !isDirectVideo(currentMovie))return;
-
+ if(!currentRoom||videoSync||!isDirectVideo(currentMovie))return;
  const video=document.getElementById("video");
-
  try{
   await api("/api/rooms/"+encodeURIComponent(currentRoom)+"/playback","POST",{
-   playing:!video.paused,
-   position:video.currentTime||0
+   playing:!video.paused,position:video.currentTime||0
   });
- }catch(e){
-  console.log("Playback error:",e);
- }
+ }catch(e){console.log("Playback error:",e);}
 }
 
 const video=document.getElementById("video");
@@ -570,105 +700,53 @@ video.addEventListener("play",sendPlayback);
 video.addEventListener("pause",sendPlayback);
 video.addEventListener("seeked",sendPlayback);
 
+/* ГОЛОСОВАЯ СВЯЗЬ */
+
 async function startVoice(){
- if(!currentRoom){
-  status("Сначала войди в комнату.");
+ if(!currentRoom){status("Сначала войди в комнату.");return;}
+ if(localStream){status("Микрофон уже включён.");return;}
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+  document.getElementById("voiceStatus").textContent="Браузер не поддерживает микрофон.";
   return;
  }
-
- if(localStream){
-  status("Микрофон уже включён.");
-  return;
- }
-
- if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
-  document.getElementById("voiceStatus").textContent=
-   "Браузер не поддерживает доступ к микрофону.";
-  return;
- }
-
  try{
   localStream=await navigator.mediaDevices.getUserMedia({
-   audio:{
-    echoCancellation:true,
-    noiseSuppression:true,
-    autoGainControl:true
-   },
+   audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},
    video:false
   });
-
-  document.getElementById("voiceStatus").textContent=
-   "Микрофон включён. Подключаем участников...";
-
+  document.getElementById("voiceStatus").textContent="Микрофон включён. Подключаем участников...";
   const room=await api("/api/rooms/"+encodeURIComponent(currentRoom));
-
   for(const member of room.members||[]){
    if(Number(member.user_id)!==Number(me.id)){
-    const pc=newPeer(member.user_id);
-
+    const state=newPeer(member.user_id);
+    const pc=state.pc;
     localStream.getTracks().forEach(track=>{
-     const alreadyAdded=pc.getSenders().some(sender=>sender.track===track);
-     if(!alreadyAdded)pc.addTrack(track,localStream);
+     const exists=pc.getSenders().some(sender=>sender.track===track);
+     if(!exists)pc.addTrack(track,localStream);
     });
-
-    if(Number(me.id)<Number(member.user_id)){
-     await makeOffer(member.user_id);
-    }
+    if(Number(me.id)<Number(member.user_id))await makeOffer(member.user_id);
    }
   }
-
-  document.getElementById("voiceStatus").textContent=
-   "Микрофон включён. Ожидаем подключения участников.";
+  document.getElementById("voiceStatus").textContent="Микрофон включён. Ожидаем подключения участников.";
  }catch(e){
-  if(localStream){
-   localStream.getTracks().forEach(track=>track.stop());
-   localStream=null;
-  }
-  document.getElementById("voiceStatus").textContent=
-   "Не удалось включить микрофон: "+e.message;
+  if(localStream){localStream.getTracks().forEach(track=>track.stop());localStream=null;}
+  document.getElementById("voiceStatus").textContent="Не удалось включить микрофон: "+e.message;
  }
 }
 
 function newPeer(id){
  id=String(id);
-
  if(peers[id])return peers[id];
-
- const pc=new RTCPeerConnection({
-  iceServers:[
-   {urls:"stun:stun.l.google.com:19302"}
-  ]
- });
-
- const state={
-  pc:pc,
-  makingOffer:false,
-  ignoreOffer:false,
-  settingRemoteAnswer:false,
-  pendingCandidates:[],
-  polite:Number(me.id)>Number(id)
- };
-
+ const pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
+ const state={pc:pc,makingOffer:false,ignoreOffer:false,polite:Number(me.id)>Number(id),pendingCandidates:[]};
  peers[id]=state;
-
- if(localStream){
-  localStream.getTracks().forEach(track=>{
-   pc.addTrack(track,localStream);
-  });
- }
+ if(localStream)localStream.getTracks().forEach(track=>pc.addTrack(track,localStream));
 
  pc.onicecandidate=event=>{
-  if(event.candidate){
-   sendSignal(id,{
-    type:"ice",
-    candidate:event.candidate.toJSON()
-   }).catch(e=>console.log("ICE send error",e));
-  }
+  if(event.candidate)sendSignal(id,{type:"ice",candidate:event.candidate.toJSON()}).catch(e=>console.log(e));
  };
-
  pc.ontrack=event=>{
   let audio=document.getElementById("audio-"+id);
-
   if(!audio){
    audio=document.createElement("audio");
    audio.id="audio-"+id;
@@ -676,44 +754,23 @@ function newPeer(id){
    audio.playsInline=true;
    document.body.appendChild(audio);
   }
-
-  if(event.streams && event.streams[0]){
+  if(event.streams&&event.streams[0]){
    audio.srcObject=event.streams[0];
    audio.play().catch(()=>{});
   }
  };
-
- pc.onnegotiationneeded=async()=>{
-  try{
-   state.makingOffer=true;
-   await pc.setLocalDescription();
-   await sendSignal(id,{
-    type:"description",
-    description:pc.localDescription
-   });
-  }catch(e){
-   console.log("Negotiation error:",e);
-  }finally{
-   state.makingOffer=false;
-  }
- };
-
  pc.onconnectionstatechange=()=>{
   if(pc.connectionState==="failed"){
-   document.getElementById("voiceStatus").textContent=
-    "Не удалось соединиться с участником. Возможно, нужен TURN-сервер.";
+   document.getElementById("voiceStatus").textContent="Не удалось соединиться. Возможно, нужен TURN-сервер.";
   }
  };
-
  return state;
 }
 
 async function sendSignal(target,signal){
  if(!currentRoom)return;
-
  await api("/api/rooms/"+encodeURIComponent(currentRoom)+"/signal","POST",{
-  target:Number(target),
-  signal:signal
+  target:Number(target),signal:signal
  });
 }
 
@@ -721,111 +778,73 @@ async function makeOffer(id){
  try{
   const state=newPeer(id);
   const pc=state.pc;
-
   if(pc.signalingState!=="stable")return;
-
+  state.makingOffer=true;
   await pc.setLocalDescription();
-  await sendSignal(id,{
-   type:"description",
-   description:pc.localDescription
-  });
- }catch(e){
-  console.log("Offer error:",e);
+  await sendSignal(id,{type:"description",description:pc.localDescription});
+ }catch(e){console.log("Offer error:",e);}
+ finally{
+  if(peers[String(id)])peers[String(id)].makingOffer=false;
  }
 }
 
 async function handleSignal(from,signal){
  if(!signal)return;
-
  const state=newPeer(from);
  const pc=state.pc;
-
  try{
-  if(signal.type==="description" && signal.description){
+  if(signal.type==="description"&&signal.description){
    const description=signal.description;
-
-   const readyForOffer=
-    !state.makingOffer &&
-    (pc.signalingState==="stable" || state.settingRemoteAnswer);
-
-   const collision=
-    description.type==="offer" && !readyForOffer;
-
-   state.ignoreOffer=!state.polite && collision;
-
+   const collision=description.type==="offer"&&(state.makingOffer||pc.signalingState!=="stable");
+   state.ignoreOffer=!state.polite&&collision;
    if(state.ignoreOffer)return;
-
-   state.settingRemoteAnswer=description.type==="answer";
-
    await pc.setRemoteDescription(description);
-
-   state.settingRemoteAnswer=false;
-
    while(state.pendingCandidates.length){
-    const candidate=state.pendingCandidates.shift();
-    await pc.addIceCandidate(candidate);
+    await pc.addIceCandidate(state.pendingCandidates.shift());
    }
-
    if(description.type==="offer"){
     await pc.setLocalDescription();
-    await sendSignal(from,{
-     type:"description",
-     description:pc.localDescription
-    });
+    await sendSignal(from,{type:"description",description:pc.localDescription});
    }
   }
-
-  if(signal.type==="ice" && signal.candidate){
+  if(signal.type==="ice"&&signal.candidate){
    const candidate=new RTCIceCandidate(signal.candidate);
-
-   if(pc.remoteDescription && pc.remoteDescription.type){
-    await pc.addIceCandidate(candidate);
-   }else{
-    state.pendingCandidates.push(candidate);
-   }
+   if(pc.remoteDescription&&pc.remoteDescription.type)await pc.addIceCandidate(candidate);
+   else state.pendingCandidates.push(candidate);
   }
  }catch(e){
-  state.settingRemoteAnswer=false;
-  if(!state.ignoreOffer){
-   console.log("Signal handling error:",e);
-  }
+  if(!state.ignoreOffer)console.log("Signal handling error:",e);
  }
 }
 
 function stopVoice(){
- if(localStream){
-  localStream.getTracks().forEach(track=>track.stop());
-  localStream=null;
- }
-
- Object.values(peers).forEach(state=>{
-  try{state.pc.close();}catch(e){}
- });
-
+ if(localStream){localStream.getTracks().forEach(track=>track.stop());localStream=null;}
+ Object.values(peers).forEach(state=>{try{state.pc.close();}catch(e){}});
  peers={};
-
- document.querySelectorAll("audio[id^='audio-']").forEach(audio=>{
-  audio.srcObject=null;
-  audio.remove();
- });
-
- document.getElementById("voiceStatus").textContent=
-  "Микрофон выключен.";
+ document.querySelectorAll("audio[id^='audio-']").forEach(audio=>{audio.srcObject=null;audio.remove();});
+ document.getElementById("voiceStatus").textContent="Микрофон выключен.";
 }
+
+/* ЗАПУСК */
 
 async function startApp(){
  if(!requireAuth())return;
-
  status("Подключено к Telegram.");
+ try{
+  const profile=await api("/api/me");
+  isAdmin=!!profile.is_admin;
+  if(isAdmin)document.getElementById("adminPanel").classList.remove("hidden");
+  await loadCatalog();
+  await loadRooms();
 
- await loadRooms();
-
- const startParam=tg?.initDataUnsafe?.start_param||"";
-
- if(startParam.startsWith("join_")){
-  const code=startParam.substring(5);
-  document.getElementById("joinCode").value=code;
-  await joinRoom();
+  const startParam=tg?.initDataUnsafe?.start_param||"";
+  if(startParam.startsWith("join_")){
+   const code=startParam.substring(5);
+   document.getElementById("joinCode").value=code;
+   await joinRoom();
+  }
+ }catch(e){
+  status("Ошибка подключения: "+e.message);
  }
 }
 
