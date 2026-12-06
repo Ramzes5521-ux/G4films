@@ -36,7 +36,6 @@ DB_PATH = os.getenv('DATABASE_PATH', 'g4films.db')
 PORT = int(os.getenv('PORT', '8080'))
 
 INIT_DATA_MAX_AGE = 86400
-MAX_SIGNAL_BYTES = 60000
 
 app = Flask(__name__)
 
@@ -76,6 +75,8 @@ def db_conn():
 
 def init_db():
     with db_conn() as db:
+
+        db.execute('PRAGMA journal_mode=WAL')
 
         db.executescript('''
         CREATE TABLE IF NOT EXISTS catalog (
@@ -198,6 +199,7 @@ def valid_url(value):
 
     try:
         parsed = urlparse(value)
+
         return (
             parsed.scheme in ('http', 'https')
             and bool(parsed.netloc)
@@ -228,13 +230,15 @@ def telegram_user():
             return None
 
         check = '\n'.join(
-            f'{k}={v}'
-            for k, v in sorted(values.items())
+            f'{key}={value}'
+            for key, value in sorted(values.items())
         )
 
+        # Правильная проверка Telegram WebApp initData:
+        # ключ — токен бота, сообщение — WebAppData.
         secret = hmac.new(
-            b'WebAppData',
             TOKEN.encode(),
+            b'WebAppData',
             hashlib.sha256
         ).digest()
 
@@ -257,7 +261,7 @@ def telegram_user():
         ):
             return None
 
-        user = json.loads(values['user'])
+        user = json.loads(values.get('user', '{}'))
 
         if (
             isinstance(user, dict)
@@ -294,7 +298,11 @@ def is_admin(user):
 
 def member(db, code, user_id):
     return db.execute(
-        'SELECT 1 FROM members WHERE room=? AND user_id=?',
+        '''
+        SELECT 1
+        FROM members
+        WHERE room=? AND user_id=?
+        ''',
         (code, user_id)
     ).fetchone() is not None
 
@@ -385,13 +393,13 @@ def catalog_list():
 
     with db_conn() as db:
         movies = [
-            dict(x)
-            for x in db.execute(sql, args).fetchall()
+            dict(row)
+            for row in db.execute(sql, args).fetchall()
         ]
 
         genres = [
-            x['genre']
-            for x in db.execute(
+            row['genre']
+            for row in db.execute(
                 '''
                 SELECT DISTINCT genre
                 FROM catalog
@@ -410,6 +418,7 @@ def catalog_list():
 def catalog_payload(data):
     title = str(data.get('title', '')).strip()[:150]
     genre = str(data.get('genre', '')).strip()[:60]
+
     description = str(
         data.get('description', '')
     ).strip()[:2000]
@@ -544,7 +553,13 @@ def rooms_api():
                 data.get('name', 'Комната G4films')
             ).strip()[:60] or 'Комната G4films'
 
-            private = 1 if data.get('private') else 0
+            private_value = data.get('private', False)
+
+            private = (
+                1 if private_value in (True, 1, '1', 'true')
+                else 0
+            )
+
             password = str(data.get('password', ''))
 
             if private and not password:
@@ -556,7 +571,9 @@ def rooms_api():
                 return fail('Слишком длинный пароль')
 
             password_hash = (
-                hashlib.sha256(password.encode()).hexdigest()
+                hashlib.sha256(
+                    password.encode()
+                ).hexdigest()
                 if private else ''
             )
 
@@ -619,7 +636,7 @@ def rooms_api():
         ).fetchall()
 
         return jsonify([
-            dict(x) for x in rows
+            dict(row) for row in rows
         ])
 
 
@@ -652,28 +669,31 @@ def join_room(code):
             ):
                 return fail('Неверный пароль', 403)
 
-        db.execute(
-            '''
-            INSERT OR IGNORE INTO members(room,user_id,username)
-            VALUES(?,?,?)
-            ''',
-            (
+        already_member = member(db, code, user['id'])
+
+        if not already_member:
+            db.execute(
+                '''
+                INSERT INTO members(room,user_id,username)
+                VALUES(?,?,?)
+                ''',
+                (
+                    code,
+                    user['id'],
+                    user.get('first_name', 'Участник')
+                )
+            )
+
+            event(
+                db,
                 code,
                 user['id'],
-                user.get('first_name', 'Участник')
+                'joined',
+                {
+                    'user_id': user['id'],
+                    'name': user.get('first_name', 'Участник')
+                }
             )
-        )
-
-        event(
-            db,
-            code,
-            user['id'],
-            'joined',
-            {
-                'user_id': user['id'],
-                'name': user.get('first_name', 'Участник')
-            }
-        )
 
     return jsonify({
         'joined': True,
@@ -701,8 +721,8 @@ def room_info(code):
             return fail('Нет доступа', 403)
 
         members = [
-            dict(x)
-            for x in db.execute(
+            dict(row)
+            for row in db.execute(
                 '''
                 SELECT user_id,username
                 FROM members
@@ -735,7 +755,10 @@ def leave_room(code):
             return fail('Ты не состоишь в комнате', 403)
 
         db.execute(
-            'DELETE FROM members WHERE room=? AND user_id=?',
+            '''
+            DELETE FROM members
+            WHERE room=? AND user_id=?
+            ''',
             (code, user['id'])
         )
 
@@ -748,7 +771,11 @@ def leave_room(code):
         )
 
         remaining = db.execute(
-            'SELECT COUNT(*) AS n FROM members WHERE room=?',
+            '''
+            SELECT COUNT(*) AS n
+            FROM members
+            WHERE room=?
+            ''',
             (code,)
         ).fetchone()['n']
 
@@ -760,6 +787,10 @@ def leave_room(code):
 
     return jsonify({'left': True})
 
+
+# =========================
+# MOVIE AND PLAYBACK
+# =========================
 
 @app.post('/api/rooms/<code>/movie')
 def set_movie(code):
@@ -937,64 +968,6 @@ def get_events(code):
 
 
 # =========================
-# WEBRTC SIGNALING
-# =========================
-
-@app.post('/api/rooms/<code>/signal')
-def signal(code):
-    user, err = require_user()
-
-    if err:
-        return err
-
-    data = body()
-
-    try:
-        target = int(data['target'])
-    except (KeyError, ValueError, TypeError):
-        return fail('Некорректный получатель')
-
-    signal_data = data.get('signal')
-
-    if (
-        not isinstance(signal_data, dict)
-        or signal_data.get('type') not in ('ice', 'description')
-    ):
-        return fail('Некорректный сигнал')
-
-    try:
-        if len(json.dumps(signal_data).encode()) > MAX_SIGNAL_BYTES:
-            return fail('Сигнал слишком большой', 413)
-    except Exception:
-        return fail('Некорректный сигнал')
-
-    with db_conn() as db:
-        if not member(db, code, user['id']):
-            return fail('Нет доступа', 403)
-
-        if not member(db, code, target):
-            return fail('Участник не найден', 404)
-
-        if target == user['id']:
-            return fail(
-                'Нельзя отправить сигнал самому себе'
-            )
-
-        event(
-            db,
-            code,
-            user['id'],
-            'signal',
-            {
-                'target': target,
-                'signal': signal_data
-            }
-        )
-
-    return jsonify({'sent': True})
-
-
-# =========================
 # TELEGRAM BOT COMMANDS
 # =========================
 
@@ -1070,7 +1043,9 @@ def run_bot():
         )
 
     except Exception:
-        logging.exception('Telegram bot stopped unexpectedly')
+        logging.exception(
+            'Telegram bot stopped unexpectedly'
+        )
 
 
 # =========================
@@ -1101,8 +1076,6 @@ def main():
         PORT
     )
 
-    # Flask runs in the main thread.
-    # This makes the HTTP server directly visible to the host.
     app.run(
         host='0.0.0.0',
         port=PORT,
