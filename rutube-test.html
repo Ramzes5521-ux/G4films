@@ -31,12 +31,12 @@ button.secondary{background:#292444}
 <div class="state" id="status">Плеер ещё не загружен</div>
 <div class="player" id="player"></div>
 <div class="controls">
-<button id="play">▶ Старт</button><button id="pause" class="secondary">Ⅱ Пауза</button>
-<button id="back" class="secondary">−10 сек</button><button id="forward" class="secondary">+10 сек</button>
+<button id="play" disabled>▶ Старт</button><button id="pause" class="secondary" disabled>Ⅱ Пауза</button>
+<button id="back" class="secondary" disabled>−10 сек</button><button id="forward" class="secondary" disabled>+10 сек</button>
 </div>
 <div class="controls">
 <input id="seek" type="number" min="0" step="1" value="30" aria-label="Время перемотки в секундах" style="max-width:150px">
-<button id="seekTo" class="secondary">Перейти к секунде</button>
+<button id="seekTo" class="secondary" disabled>Перейти к секунде</button>
 </div>
 </section>
 <section class="panel">
@@ -94,7 +94,7 @@ window.addEventListener('message',event=>{
   if(typeof msg==='string'){try{msg=JSON.parse(msg)}catch(e){return}}
   if(!msg||typeof msg!=='object'||typeof msg.type!=='string')return;
   const d=msg.data||{};
-  if(msg.type==='player:ready'){ready=true;$('status').textContent='Плеер готов';}
+  if(msg.type==='player:ready'){ready=true;$('status').textContent='Плеер готов';['play','pause','back','forward','seekTo'].forEach(id=>$(id).disabled=false);}
   if(msg.type==='player:currentTime'&&Number.isFinite(Number(d.time)))lastTime=Number(d.time);
   if(msg.type==='player:changeState')$('status').textContent='Состояние: '+(d.state||'неизвестно')+' · '+lastTime.toFixed(1)+' сек';
   if(msg.type==='player:rollState')$('status').textContent='Реклама: '+(d.type||'')+' / '+(d.state||'');
