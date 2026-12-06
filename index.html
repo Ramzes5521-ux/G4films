@@ -62,6 +62,7 @@ input:focus,textarea:focus,select:focus{border-color:#a47aff}
 .player-wrap video{width:100%;height:100%;object-fit:contain;background:#000}
 #youtubeBox{width:100%;height:100%;aspect-ratio:16/9;background:#000;overflow:hidden}
 #youtubeBox iframe{width:100%;height:100%;border:0}
+.sources-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}.source-card{border:1px solid var(--line);border-radius:14px;padding:12px;background:#17142b}.source-card b{display:block;font-size:12px;margin-bottom:6px}.source-card p{color:var(--muted);font-size:11px;line-height:1.45;margin:0 0 9px}.source-card a{display:inline-block;color:#d9c2ff;font-size:11px;font-weight:800;text-decoration:none;padding:8px 10px;border:1px solid #8e69cb66;border-radius:10px}@media(max-width:360px){.sources-grid{grid-template-columns:1fr}}
 .player-caption{padding:12px 14px;background:#151321;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .player-caption strong{font-size:13px}.player-caption span{font-size:10px;color:var(--muted)}
 .watch-tools{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
@@ -121,6 +122,11 @@ input:focus,textarea:focus,select:focus{border-color:#a47aff}
     <div class="section-head"><div><div class="eyebrow">DISCOVER</div><h2>Найди, что посмотреть</h2></div><span class="hint" id="catalogCount"></span></div>
     <input id="catalogSearch" placeholder="⌕ Поиск фильмов и видео..." oninput="scheduleSearch()">
     <select id="genreFilter" onchange="loadCatalog()"><option value="">Все жанры</option></select>
+    <div class="panel source-panel" style="margin-top:16px">
+      <div class="section-head"><div><div class="eyebrow">LEGAL DISCOVERY</div><h2>Официальные источники</h2></div></div>
+      <p class="small" id="sourcesNotice">Права и возможность встраивания проверяются отдельно для каждого фильма.</p>
+      <div id="sourcesGrid" class="sources-grid"><div class="empty">Загружаем источники...</div></div>
+    </div>
     <div id="catalogGrid" class="grid" style="margin-top:14px"></div>
     <div id="catalogEmpty" class="empty hidden">Каталог пока пуст.</div>
   </section>
@@ -288,7 +294,7 @@ function go(page) {
 
   if(page === 'rooms') loadRooms();
   if(page === 'profile') renderFavorites();
-  if(page === 'catalog') loadCatalog();
+  if(page === 'catalog') { loadCatalog(); loadSources(); }
   if(page === 'chat' && !currentRoom) {
     status('Сначала войди в комнату, чтобы пользоваться чатом.');
   }
@@ -396,6 +402,33 @@ function renderRails() {
   if(!movies.length) {
     $('popularRail').innerHTML = '<div class="empty">Добавь фильмы через админ-панель.</div>';
     $('newRail').innerHTML = '<div class="empty">Каталог пока пуст.</div>';
+  }
+}
+
+async function loadSources() {
+  if(!initData || !$('sourcesGrid')) return;
+  const grid = $('sourcesGrid');
+  try {
+    const data = await api('/api/sources');
+    grid.innerHTML = '';
+    (data.sources || []).forEach(source => {
+      const item = document.createElement('article');
+      item.className = 'source-card';
+      const title = document.createElement('b');
+      title.textContent = source.name;
+      const description = document.createElement('p');
+      description.textContent = source.description;
+      const link = document.createElement('a');
+      link.href = source.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = 'Открыть официальный сайт ↗';
+      item.append(title, description, link);
+      grid.appendChild(item);
+    });
+    $('sourcesNotice').textContent = data.notice || 'Права проверяются отдельно для каждого фильма.';
+  } catch(e) {
+    grid.textContent = 'Не удалось загрузить список источников: ' + e.message;
   }
 }
 
