@@ -9,26 +9,38 @@ import threading
 import logging
 import time
 import math
+import asyncio
 
 from contextlib import contextmanager
 from urllib.parse import parse_qsl, urlparse
 
 from flask import Flask, request, jsonify
 from flask_cors import CORS
+
 from telegram import Update
-from telegram.ext import Application, CommandHandler, ContextTypes
+from telegram.ext import (
+    Application,
+    CommandHandler,
+    ContextTypes
+)
 
 
-# =========================
+# =====================================
 # CONFIGURATION
-# =========================
+# =====================================
 
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s %(levelname)s %(message)s'
 )
 
-TOKEN = os.getenv('BOT_TOKEN')
+TOKEN = (
+    os.getenv('BOT_TOKEN')
+    or os.getenv('TELEGRAM_BOT_TOKEN')
+    or os.getenv('TELEGRAM_TOKEN')
+    or os.getenv('TOKEN')
+)
+
 BOT_USERNAME = 'G4filmsBot'
 ADMIN_IDS = {6000223010}
 
@@ -41,7 +53,9 @@ app = Flask(__name__)
 
 CORS(
     app,
-    origins=['https://ramzes5521-ux.github.io'],
+    origins=[
+        'https://ramzes5521-ux.github.io'
+    ],
     allow_headers=[
         'Content-Type',
         'X-Telegram-Init-Data'
@@ -56,15 +70,20 @@ CORS(
 )
 
 
-# =========================
+# =====================================
 # DATABASE
-# =========================
+# =====================================
 
 @contextmanager
 def db_conn():
-    conn = sqlite3.connect(DB_PATH, timeout=20)
+    conn = sqlite3.connect(
+        DB_PATH,
+        timeout=30
+    )
+
     conn.row_factory = sqlite3.Row
     conn.execute('PRAGMA foreign_keys=ON')
+    conn.execute('PRAGMA busy_timeout=30000')
 
     try:
         with conn:
@@ -106,7 +125,7 @@ def init_db():
             room TEXT NOT NULL,
             user_id INTEGER NOT NULL,
             username TEXT DEFAULT '',
-            PRIMARY KEY(room,user_id),
+            PRIMARY KEY(room, user_id),
             FOREIGN KEY(room)
                 REFERENCES rooms(code)
                 ON DELETE CASCADE
@@ -122,7 +141,7 @@ def init_db():
         );
 
         CREATE INDEX IF NOT EXISTS idx_events_room_id
-        ON events(room,id);
+        ON events(room, id);
 
         CREATE INDEX IF NOT EXISTS idx_catalog_title
         ON catalog(title);
@@ -181,9 +200,9 @@ def init_db():
     logging.info('G4films database initialized')
 
 
-# =========================
+# =====================================
 # HELPERS
-# =========================
+# =====================================
 
 def fail(message, code=400):
     return jsonify({'error': message}), code
@@ -194,7 +213,11 @@ def body():
 
 
 def valid_url(value):
-    if not isinstance(value, str) or not value or len(value) > 2000:
+    if (
+        not isinstance(value, str)
+        or not value
+        or len(value) > 2000
+    ):
         return False
 
     try:
@@ -218,7 +241,10 @@ def telegram_user():
         return None
 
     try:
-        pairs = parse_qsl(raw, keep_blank_values=True)
+        pairs = parse_qsl(
+            raw,
+            keep_blank_values=True
+        )
 
         if len({key for key, _ in pairs}) != len(pairs):
             return None
@@ -234,8 +260,6 @@ def telegram_user():
             for key, value in sorted(values.items())
         )
 
-        # Правильная проверка Telegram WebApp initData:
-        # ключ — токен бота, сообщение — WebAppData.
         secret = hmac.new(
             TOKEN.encode(),
             b'WebAppData',
@@ -248,10 +272,16 @@ def telegram_user():
             hashlib.sha256
         ).hexdigest()
 
-        if not hmac.compare_digest(calculated, received):
+        if not hmac.compare_digest(
+            calculated,
+            received
+        ):
             return None
 
-        auth_date = int(values.get('auth_date', '0'))
+        auth_date = int(
+            values.get('auth_date', '0')
+        )
+
         now = int(time.time())
 
         if (
@@ -261,7 +291,9 @@ def telegram_user():
         ):
             return None
 
-        user = json.loads(values.get('user', '{}'))
+        user = json.loads(
+            values.get('user', '{}')
+        )
 
         if (
             isinstance(user, dict)
@@ -292,7 +324,8 @@ def require_user():
 
 def is_admin(user):
     return bool(
-        user and user.get('id') in ADMIN_IDS
+        user
+        and user.get('id') in ADMIN_IDS
     )
 
 
@@ -310,22 +343,27 @@ def member(db, code, user_id):
 def event(db, code, user_id, kind, data):
     db.execute(
         '''
-        INSERT INTO events(room,user_id,type,data,created)
+        INSERT INTO events(
+            room,user_id,type,data,created
+        )
         VALUES(?,?,?,?,?)
         ''',
         (
             code,
             user_id,
             kind,
-            json.dumps(data, ensure_ascii=False),
+            json.dumps(
+                data,
+                ensure_ascii=False
+            ),
             time.time()
         )
     )
 
 
-# =========================
+# =====================================
 # GENERAL API
-# =========================
+# =====================================
 
 @app.get('/')
 def home():
@@ -353,15 +391,18 @@ def me():
 
     return jsonify({
         'id': user['id'],
-        'name': user.get('first_name', 'Участник'),
+        'name': user.get(
+            'first_name',
+            'Участник'
+        ),
         'username': user.get('username', ''),
         'is_admin': is_admin(user)
     })
 
 
-# =========================
-# MOVIE CATALOG
-# =========================
+# =====================================
+# CATALOG
+# =====================================
 
 @app.get('/api/catalog')
 def catalog_list():
@@ -370,11 +411,17 @@ def catalog_list():
     if err:
         return err
 
-    q = request.args.get('q', '').strip()[:100]
-    genre = request.args.get('genre', '').strip()[:60]
+    q = request.args.get(
+        'q', ''
+    ).strip()[:100]
+
+    genre = request.args.get(
+        'genre', ''
+    ).strip()[:60]
 
     sql = '''
-        SELECT id,title,description,genre,poster,url,created
+        SELECT id,title,description,genre,
+               poster,url,created
         FROM catalog
         WHERE 1=1
     '''
@@ -382,19 +429,33 @@ def catalog_list():
     args = []
 
     if q:
-        sql += ' AND (title LIKE ? OR description LIKE ?)'
-        args += [f'%{q}%', f'%{q}%']
+        sql += '''
+            AND (
+                title LIKE ?
+                OR description LIKE ?
+            )
+        '''
+        args.extend([
+            f'%{q}%',
+            f'%{q}%'
+        ])
 
     if genre:
         sql += ' AND genre=?'
         args.append(genre)
 
-    sql += ' ORDER BY created DESC, id DESC LIMIT 300'
+    sql += '''
+        ORDER BY created DESC, id DESC
+        LIMIT 300
+    '''
 
     with db_conn() as db:
         movies = [
             dict(row)
-            for row in db.execute(sql, args).fetchall()
+            for row in db.execute(
+                sql,
+                args
+            ).fetchall()
         ]
 
         genres = [
@@ -416,14 +477,22 @@ def catalog_list():
 
 
 def catalog_payload(data):
-    title = str(data.get('title', '')).strip()[:150]
-    genre = str(data.get('genre', '')).strip()[:60]
+    title = str(
+        data.get('title', '')
+    ).strip()[:150]
+
+    genre = str(
+        data.get('genre', '')
+    ).strip()[:60]
 
     description = str(
         data.get('description', '')
     ).strip()[:2000]
 
-    poster = str(data.get('poster', '')).strip()
+    poster = str(
+        data.get('poster', '')
+    ).strip()
+
     url = data.get('url', '')
 
     if not title:
@@ -465,11 +534,16 @@ def catalog_add():
         cur = db.execute(
             '''
             INSERT INTO catalog(
-                title,description,genre,poster,url,created_by,created
+                title,description,genre,poster,
+                url,created_by,created
             )
             VALUES(?,?,?,?,?,?,?)
             ''',
-            (*values, user['id'], time.time())
+            (
+                *values,
+                user['id'],
+                time.time()
+            )
         )
 
         movie_id = cur.lastrowid
@@ -499,7 +573,8 @@ def catalog_edit(movie_id):
         cur = db.execute(
             '''
             UPDATE catalog
-            SET title=?,description=?,genre=?,poster=?,url=?
+            SET title=?,description=?,genre=?,
+                poster=?,url=?
             WHERE id=?
             ''',
             (*values, movie_id)
@@ -533,11 +608,14 @@ def catalog_delete(movie_id):
     return jsonify({'deleted': True})
 
 
-# =========================
+# =====================================
 # ROOMS
-# =========================
+# =====================================
 
-@app.route('/api/rooms', methods=['GET', 'POST'])
+@app.route(
+    '/api/rooms',
+    methods=['GET', 'POST']
+)
 def rooms_api():
     user, err = require_user()
 
@@ -550,17 +628,27 @@ def rooms_api():
             data = body()
 
             name = str(
-                data.get('name', 'Комната G4films')
+                data.get(
+                    'name',
+                    'Комната G4films'
+                )
             ).strip()[:60] or 'Комната G4films'
 
-            private_value = data.get('private', False)
+            private_value = data.get(
+                'private',
+                False
+            )
 
             private = (
-                1 if private_value in (True, 1, '1', 'true')
+                1 if private_value in (
+                    True, 1, '1', 'true'
+                )
                 else 0
             )
 
-            password = str(data.get('password', ''))
+            password = str(
+                data.get('password', '')
+            )
 
             if private and not password:
                 return fail(
@@ -579,10 +667,13 @@ def rooms_api():
 
             code = uuid.uuid4().hex[:8]
 
+            now = time.time()
+
             db.execute(
                 '''
                 INSERT INTO rooms(
-                    code,owner,name,private,password,updated
+                    code,owner,name,private,
+                    password,updated
                 )
                 VALUES(?,?,?,?,?,?)
                 ''',
@@ -592,19 +683,24 @@ def rooms_api():
                     name,
                     private,
                     password_hash,
-                    time.time()
+                    now
                 )
             )
 
             db.execute(
                 '''
-                INSERT INTO members(room,user_id,username)
+                INSERT INTO members(
+                    room,user_id,username
+                )
                 VALUES(?,?,?)
                 ''',
                 (
                     code,
                     user['id'],
-                    user.get('first_name', 'Участник')
+                    user.get(
+                        'first_name',
+                        'Участник'
+                    )
                 )
             )
 
@@ -636,7 +732,8 @@ def rooms_api():
         ).fetchall()
 
         return jsonify([
-            dict(row) for row in rows
+            dict(row)
+            for row in rows
         ])
 
 
@@ -658,9 +755,17 @@ def join_room(code):
         if not room:
             return fail('Комната не найдена', 404)
 
-        if room['private']:
+        already_member = member(
+            db,
+            code,
+            user['id']
+        )
+
+        if room['private'] and not already_member:
             supplied = hashlib.sha256(
-                str(data.get('password', '')).encode()
+                str(
+                    data.get('password', '')
+                ).encode()
             ).hexdigest()
 
             if not hmac.compare_digest(
@@ -669,18 +774,21 @@ def join_room(code):
             ):
                 return fail('Неверный пароль', 403)
 
-        already_member = member(db, code, user['id'])
-
         if not already_member:
             db.execute(
                 '''
-                INSERT INTO members(room,user_id,username)
+                INSERT INTO members(
+                    room,user_id,username
+                )
                 VALUES(?,?,?)
                 ''',
                 (
                     code,
                     user['id'],
-                    user.get('first_name', 'Участник')
+                    user.get(
+                        'first_name',
+                        'Участник'
+                    )
                 )
             )
 
@@ -691,7 +799,10 @@ def join_room(code):
                 'joined',
                 {
                     'user_id': user['id'],
-                    'name': user.get('first_name', 'Участник')
+                    'name': user.get(
+                        'first_name',
+                        'Участник'
+                    )
                 }
             )
 
@@ -727,6 +838,7 @@ def room_info(code):
                 SELECT user_id,username
                 FROM members
                 WHERE room=?
+                ORDER BY rowid
                 ''',
                 (code,)
             ).fetchall()
@@ -752,7 +864,10 @@ def leave_room(code):
 
     with db_conn() as db:
         if not member(db, code, user['id']):
-            return fail('Ты не состоишь в комнате', 403)
+            return fail(
+                'Ты не состоишь в комнате',
+                403
+            )
 
         db.execute(
             '''
@@ -788,9 +903,9 @@ def leave_room(code):
     return jsonify({'left': True})
 
 
-# =========================
+# =====================================
 # MOVIE AND PLAYBACK
-# =========================
+# =====================================
 
 @app.post('/api/rooms/<code>/movie')
 def set_movie(code):
@@ -811,10 +926,17 @@ def set_movie(code):
         db.execute(
             '''
             UPDATE rooms
-            SET movie=?,playing=0,position=0,updated=?
+            SET movie=?,
+                playing=0,
+                position=0,
+                updated=?
             WHERE code=?
             ''',
-            (url, time.time(), code)
+            (
+                url,
+                time.time(),
+                code
+            )
         )
 
         event(
@@ -838,7 +960,9 @@ def playback(code):
     data = body()
 
     try:
-        position = float(data.get('position', 0))
+        position = float(
+            data.get('position', 0)
+        )
 
         if not math.isfinite(position):
             raise ValueError()
@@ -849,9 +973,15 @@ def playback(code):
         )
 
     except (ValueError, TypeError):
-        return fail('Некорректная позиция видео')
+        return fail(
+            'Некорректная позиция видео'
+        )
 
-    playing = 1 if data.get('playing') else 0
+    playing = (
+        1 if data.get('playing') else 0
+    )
+
+    now = time.time()
 
     with db_conn() as db:
         if not member(db, code, user['id']):
@@ -860,10 +990,17 @@ def playback(code):
         db.execute(
             '''
             UPDATE rooms
-            SET playing=?,position=?,updated=?
+            SET playing=?,
+                position=?,
+                updated=?
             WHERE code=?
             ''',
-            (playing, position, time.time(), code)
+            (
+                playing,
+                position,
+                now,
+                code
+            )
         )
 
         event(
@@ -880,9 +1017,9 @@ def playback(code):
     return jsonify({'saved': True})
 
 
-# =========================
+# =====================================
 # CHAT AND EVENTS
-# =========================
+# =====================================
 
 @app.post('/api/rooms/<code>/chat')
 def chat(code):
@@ -910,7 +1047,10 @@ def chat(code):
             user['id'],
             'chat',
             {
-                'name': user.get('first_name', 'Участник'),
+                'name': user.get(
+                    'first_name',
+                    'Участник'
+                ),
                 'message': message
             }
         )
@@ -967,26 +1107,31 @@ def get_events(code):
     return jsonify(result)
 
 
-# =========================
+# =====================================
 # TELEGRAM BOT COMMANDS
-# =========================
+# =====================================
 
 async def start(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE
 ):
+    message = update.effective_message
+
+    if not message:
+        return
+
     args = context.args or []
 
     if args and args[0].startswith('join_'):
         code = args[0][5:]
 
-        await update.message.reply_text(
+        await message.reply_text(
             f'🍿 Приглашение в комнату G4films: {code}\n'
             'Открой Mini App и введи код комнаты.'
         )
         return
 
-    await update.message.reply_text(
+    await message.reply_text(
         '🎬 Добро пожаловать в G4films!\n'
         'Открой Mini App через кнопку Open App.\n'
         '/room — комнаты\n'
@@ -998,33 +1143,46 @@ async def room_command(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE
 ):
-    await update.message.reply_text(
-        '🍿 Создавай комнаты и приглашай друзей '
-        'в Mini App G4films.'
-    )
+    message = update.effective_message
+
+    if message:
+        await message.reply_text(
+            '🍿 Создавай комнаты и приглашай друзей '
+            'в Mini App G4films.'
+        )
 
 
 async def help_command(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE
 ):
-    await update.message.reply_text(
-        '🎬 G4films\n'
-        '/start — запуск\n'
-        '/room — комнаты\n'
-        '/help — помощь'
-    )
+    message = update.effective_message
+
+    if message:
+        await message.reply_text(
+            '🎬 G4films\n'
+            '/start — запуск\n'
+            '/room — комнаты\n'
+            '/help — помощь'
+        )
 
 
-# =========================
+# =====================================
 # BOT THREAD
-# =========================
+# =====================================
 
 def run_bot():
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+
     try:
         logging.info('Starting Telegram bot...')
 
-        bot = Application.builder().token(TOKEN).build()
+        bot = (
+            Application.builder()
+            .token(TOKEN)
+            .build()
+        )
 
         bot.add_handler(
             CommandHandler('start', start)
@@ -1039,7 +1197,8 @@ def run_bot():
         )
 
         bot.run_polling(
-            drop_pending_updates=False
+            drop_pending_updates=False,
+            stop_signals=None
         )
 
     except Exception:
@@ -1048,17 +1207,18 @@ def run_bot():
         )
 
 
-# =========================
+# =====================================
 # APPLICATION START
-# =========================
+# =====================================
 
 def main():
     if not TOKEN:
         raise RuntimeError(
-            'Переменная BOT_TOKEN не задана в настройках хостинга'
+            'BOT_TOKEN не задан в переменных FadeHost'
         )
 
     logging.info('Initializing G4films...')
+
     init_db()
 
     logging.info('Starting Telegram bot thread...')
@@ -1072,7 +1232,11 @@ def main():
     bot_thread.start()
 
     logging.info(
-        'Starting Flask web server on 0.0.0.0:%s',
+        'Telegram bot thread started'
+    )
+
+    logging.info(
+        'Starting Flask on 0.0.0.0:%s',
         PORT
     )
 
