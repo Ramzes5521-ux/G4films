@@ -723,18 +723,16 @@ def rooms_api():
 
         rows = db.execute(
             '''
-            SELECT code,name,owner
-            FROM rooms
-            WHERE private=0
-            ORDER BY updated DESC
+            SELECT r.code,r.name,r.owner,
+                   (SELECT COUNT(*) FROM members m WHERE m.room=r.code) AS member_count
+            FROM rooms r
+            WHERE r.private=0
+            ORDER BY r.updated DESC
             LIMIT 50
             '''
         ).fetchall()
 
-        return jsonify([
-            dict(row)
-            for row in rows
-        ])
+        return jsonify([dict(row) for row in rows])
 
 
 @app.post('/api/rooms/<code>/join')
@@ -846,6 +844,7 @@ def room_info(code):
 
         return jsonify({
             'code': code,
+            'owner': room['owner'],
             'name': room['name'],
             'movie': room['movie'],
             'playing': room['playing'],
@@ -899,6 +898,20 @@ def leave_room(code):
                 'DELETE FROM rooms WHERE code=?',
                 (code,)
             )
+        else:
+            room = db.execute(
+                'SELECT owner FROM rooms WHERE code=?', (code,)
+            ).fetchone()
+            if room and int(room['owner']) == int(user['id']):
+                successor = db.execute(
+                    'SELECT user_id FROM members WHERE room=? ORDER BY rowid LIMIT 1',
+                    (code,)
+                ).fetchone()
+                if successor:
+                    db.execute('UPDATE rooms SET owner=?,updated=? WHERE code=?',
+                               (successor['user_id'], time.time(), code))
+                    event(db, code, user['id'], 'owner_changed',
+                          {'owner': successor['user_id']})
 
     return jsonify({'left': True})
 
@@ -922,6 +935,9 @@ def set_movie(code):
     with db_conn() as db:
         if not member(db, code, user['id']):
             return fail('Нет доступа', 403)
+        room = db.execute('SELECT owner FROM rooms WHERE code=?', (code,)).fetchone()
+        if not room or int(room['owner']) != int(user['id']):
+            return fail('Выбирать видео может только создатель комнаты', 403)
 
         db.execute(
             '''
@@ -986,6 +1002,9 @@ def playback(code):
     with db_conn() as db:
         if not member(db, code, user['id']):
             return fail('Нет доступа', 403)
+        room = db.execute('SELECT owner FROM rooms WHERE code=?', (code,)).fetchone()
+        if not room or int(room['owner']) != int(user['id']):
+            return fail('Управлять воспроизведением может только создатель комнаты', 403)
 
         db.execute(
             '''
@@ -1105,6 +1124,51 @@ def get_events(code):
             })
 
     return jsonify(result)
+
+
+@app.post('/api/rooms/<code>/reaction')
+def room_reaction(code):
+    user, err = require_user()
+    if err:
+        return err
+    reaction = str(body().get('reaction', '')).strip()
+    allowed = {'❤️', '😂', '🔥', '👏', '😮', '😢'}
+    if reaction not in allowed:
+        return fail('Неизвестная реакция')
+    with db_conn() as db:
+        if not member(db, code, user['id']):
+            return fail('Нет доступа', 403)
+        event(db, code, user['id'], 'reaction', {
+            'name': user.get('first_name', 'Участник'),
+            'reaction': reaction
+        })
+    return jsonify({'sent': True})
+
+
+@app.post('/api/rooms/<code>/signal')
+def room_signal(code):
+    user, err = require_user()
+    if err:
+        return err
+    data = body()
+    try:
+        target = int(data.get('to'))
+    except (TypeError, ValueError):
+        return fail('Не указан получатель сигнала')
+    signal = data.get('signal')
+    if not isinstance(signal, dict):
+        return fail('Некорректный сигнал')
+    encoded = json.dumps(signal, ensure_ascii=False)
+    if len(encoded) > 24000:
+        return fail('Слишком большой сигнал')
+    with db_conn() as db:
+        if not member(db, code, user['id']) or not member(db, code, target):
+            return fail('Участник комнаты не найден', 403)
+        event(db, code, user['id'], 'signal', {
+            'to': target,
+            'signal': signal
+        })
+    return jsonify({'sent': True})
 
 
 # =====================================
