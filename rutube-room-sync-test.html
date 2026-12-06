@@ -44,7 +44,7 @@ function log(message){
   const el=$('log');
   const line=new Date().toLocaleTimeString()+'  '+message;
   if(el.textContent==='Пока событий нет.')el.textContent='';
-  el.textContent=line+'\\n'+el.textContent;
+  el.textContent=line+'\n'+el.textContent;
 }
 function videoId(value){
   try{
