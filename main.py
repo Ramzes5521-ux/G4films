@@ -266,9 +266,11 @@ def telegram_user():
             for key, value in sorted(values.items())
         )
 
+        # Telegram Web App validation:
+        # secret_key = HMAC_SHA256(key="WebAppData", message=bot_token)
         secret = hmac.new(
-            TOKEN.encode(),
             b'WebAppData',
+            TOKEN.encode(),
             hashlib.sha256
         ).digest()
 
