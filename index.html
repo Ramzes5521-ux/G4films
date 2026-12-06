@@ -227,6 +227,16 @@ let eventCursor = 0;
 let pollTimer = null;
 let currentMovie = '';
 let videoSync = false;
+let roomOwnerId = null;
+let ytPlayer = null;
+let ytApiLoading = false;
+let pendingYoutubeId = null;
+let pendingPlayback = null;
+let rutubeFrame = null;
+let rutubeState = {playing:false,position:0,ad:false};
+let localStream = null;
+let voiceOn = false;
+const peerConnections = new Map();
 let editingFilmId = null;
 let searchTimer = null;
 let movies = [];
@@ -439,12 +449,18 @@ function scheduleSearch() {
 function watchMovie(movie) {
   $('movieUrl').value = movie.url || '';
   if(currentRoom) {
+    if(Number(me?.id) !== roomOwnerId) return status('Выбрать видео может только ведущий комнаты.');
     setMovie();
   } else {
     loadMovie(movie.url);
     go('watch');
-    status('Фильм открыт. Для совместного просмотра создай комнату.');
+    status('Видео открыто. Создай комнату, чтобы смотреть вместе.');
   }
+}
+
+async function joinFromHome() {
+  $('joinCode').value = $('homeJoinCode').value.trim();
+  await joinRoom();
 }
 
 async function init() {
@@ -595,7 +611,7 @@ async function loadRooms() {
     data.forEach(r=>{
       const el = document.createElement('div');
       el.className = 'room-item';
-      el.innerHTML = `<b>${esc(r.name)}</b><div class="small">Код: ${esc(r.code)}</div>`;
+      el.innerHTML = `<div><b>${esc(r.name)}</b><div class="small">${Number(r.member_count)||0} участников · Код ${esc(r.code)}</div></div>`;
 
       const b = document.createElement('button');
       b.textContent = 'Присоединиться';
@@ -629,19 +645,22 @@ async function refreshRoom() {
   try {
     const d = await api('/api/rooms/'+encodeURIComponent(currentRoom));
 
-    $('roomInfo').textContent = d.name+' · Код '+d.code;
+    roomOwnerId = Number(d.owner) || null;
+    $('roomInfo').textContent = 'Код: '+d.code+' · '+(d.members||[]).length+' участников';
     $('roomBadge').textContent = d.name;
+    $('roomTitle').textContent = d.name;
     $('members').innerHTML = '';
 
     (d.members || []).forEach(m=>{
       const s = document.createElement('span');
       s.className = 'member';
-      s.textContent = m.username || 'Участник';
+      s.textContent = (m.username || 'Участник') + (Number(m.user_id)===roomOwnerId ? ' · ведущий' : '');
       $('members').appendChild(s);
     });
 
     if(d.movie && d.movie !== currentMovie) loadMovie(d.movie);
     if(d.movie) applyPlayback(d);
+    $('playerHint').textContent = Number(me?.id)===roomOwnerId ? 'Ты ведущий — управляй видео через плеер' : 'Смотри синхронно с ведущим комнаты';
   } catch(e) {
     status(e.message);
   }
@@ -674,7 +693,9 @@ async function leaveRoom() {
     await api('/api/rooms/'+encodeURIComponent(currentRoom)+'/leave','POST',{});
   } catch(e) {}
 
+  await stopVoice();
   currentRoom = null;
+  roomOwnerId = null;
   currentMovie = '';
   eventCursor = 0;
 
@@ -695,52 +716,114 @@ async function leaveRoom() {
 
 function ytId(url) {
   try {
-    const u = new URL(url);
-    if(u.hostname === 'youtu.be') return u.pathname.slice(1).split('/')[0];
-    if(u.hostname.includes('youtube.com')) {
-      return u.searchParams.get('v') || u.pathname.split('/').filter(Boolean).pop();
+    const u=new URL(url),host=u.hostname.toLowerCase();
+    if(host==='youtu.be') return u.pathname.split('/').filter(Boolean)[0]||null;
+    if(['youtube.com','www.youtube.com','m.youtube.com','youtube-nocookie.com','www.youtube-nocookie.com'].includes(host)) {
+      if(u.pathname==='/watch') return u.searchParams.get('v');
+      const a=u.pathname.split('/').filter(Boolean);
+      if(['embed','shorts','live'].includes(a[0])) return a[1]||null;
     }
   } catch(e) {}
   return null;
+}
+
+function rutubeId(url) {
+  try {
+    const u=new URL(url),host=u.hostname.toLowerCase();
+    if(!['rutube.ru','www.rutube.ru','rutube.com','www.rutube.com'].includes(host)) return null;
+    const m=u.pathname.match(/\/(?:video|play\/embed)\/([a-f0-9-]{20,40})/i);
+    return m?m[1]:null;
+  } catch(e) { return null; }
 }
 
 function direct(url) {
   return /\.(mp4|webm|ogg)(\?.*)?(#.*)?$/i.test(url);
 }
 
+function ensureYoutubeAPI() {
+  if(window.YT?.Player) { mountYoutubePlayer(); return; }
+  if(ytApiLoading) return;
+  ytApiLoading=true;
+  window.onYouTubeIframeAPIReady=()=>{ytApiLoading=false;mountYoutubePlayer();};
+  const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s);
+}
+
+function mountYoutubePlayer() {
+  if(!pendingYoutubeId||!window.YT?.Player)return;
+  const id=pendingYoutubeId;pendingYoutubeId=null;
+  if(ytPlayer){try{ytPlayer.destroy();}catch(e){}ytPlayer=null;}
+  $('youtubeBox').innerHTML='<div id="youtubePlayer"></div>';
+  ytPlayer=new YT.Player('youtubePlayer',{
+    width:'100%',height:'100%',videoId:id,
+    playerVars:{playsinline:1,rel:0,enablejsapi:1,controls:1,origin:location.origin},
+    events:{
+      onReady:()=>{if(pendingPlayback){const d=pendingPlayback;pendingPlayback=null;applyPlayback(d);}},
+      onStateChange:e=>{
+        if(videoSync||!currentRoom||Number(me?.id)!==roomOwnerId)return;
+        if([YT.PlayerState.PLAYING,YT.PlayerState.PAUSED,YT.PlayerState.ENDED].includes(e.data))sendPlayback();
+      },
+      onError:e=>status('YouTube не смог воспроизвести видео (ошибка '+e.data+').')
+    }
+  });
+}
+
+function postRutube(type,data={}) {
+  if(!rutubeFrame?.contentWindow)return;
+  rutubeFrame.contentWindow.postMessage({type,data},'*');
+}
+
 function loadMovie(url) {
-  if(!url) return;
-
-  currentMovie = url;
-  const v = $('video');
-
-  v.pause();
-  v.removeAttribute('src');
-  v.load();
-  $('youtubeBox').innerHTML = '';
+  if(!url)return;
+  const wasSync=videoSync;videoSync=true;
+  currentMovie=url;
+  const v=$('video');
+  v.pause();v.removeAttribute('src');v.load();
+  if(ytPlayer){try{ytPlayer.destroy();}catch(e){}ytPlayer=null;}
+  $('youtubeBox').innerHTML='';
+  rutubeFrame=null;pendingYoutubeId=null;pendingPlayback=null;
+  $('nowPlaying').textContent=(movies.find(m=>m.url===url)?.title)||'Совместный просмотр';
+  $('syncBadge').textContent='● Подключение';
 
   if(direct(url)) {
-    v.src = url;
-    v.classList.remove('hidden');
-    v.load();
-    return;
+    v.src=url;v.classList.remove('hidden');v.load();videoSync=wasSync;return;
   }
-
-  const id = ytId(url);
-
-  if(id) {
-    v.classList.add('hidden');
-    const f = document.createElement('iframe');
-    f.src = 'https://www.youtube-nocookie.com/embed/'+encodeURIComponent(id);
-    f.allow = 'autoplay; encrypted-media; picture-in-picture';
-    f.allowFullscreen = true;
-    $('youtubeBox').appendChild(f);
-    return;
-  }
-
   v.classList.add('hidden');
-  status('Не удалось распознать ссылку. Нужна прямая ссылка на видео или YouTube.');
+  const yid=ytId(url);
+  if(yid) {
+    $('youtubeBox').innerHTML='<div id="youtubePlayer"></div>';
+    pendingYoutubeId=yid;ensureYoutubeAPI();videoSync=wasSync;return;
+  }
+  const rid=rutubeId(url);
+  if(rid) {
+    const f=document.createElement('iframe');
+    f.title='RUTUBE player';f.allow='autoplay; clipboard-write; fullscreen; picture-in-picture';f.allowFullscreen=true;
+    f.src='https://rutube.ru/play/embed/'+rid+'?skinColor=8c55ff';
+    $('youtubeBox').appendChild(f);rutubeFrame=f;videoSync=wasSync;return;
+  }
+  status('Ссылка не распознана. Поддерживаются YouTube, RUTUBE и прямые MP4/WebM/OGG.');
+  $('syncBadge').textContent='● Ошибка ссылки';videoSync=wasSync;
 }
+
+window.addEventListener('message',e=>{
+  if(!rutubeFrame||e.source!==rutubeFrame.contentWindow)return;
+  let host='';try{host=new URL(e.origin).hostname.toLowerCase();}catch(err){return;}
+  if(host!=='rutube.ru'&&!host.endsWith('.rutube.ru'))return;
+  let m=e.data;if(typeof m==='string'){try{m=JSON.parse(m);}catch(err){return;}}
+  if(!m||typeof m.type!=='string')return;
+  const d=m.data&&typeof m.data==='object'?m.data:{};
+  if(m.type==='player:changeState') {
+    rutubeState.playing=String(d.state||'').toLowerCase()==='playing';
+    if(!videoSync&&Number(me?.id)===roomOwnerId&&!rutubeState.ad)sendPlayback();
+  }
+  if(m.type==='player:currentTime') {
+    const t=Number(d.time);if(Number.isFinite(t))rutubeState.position=t;
+  }
+  if(m.type==='player:rollState')rutubeState.ad=String(d.state||'').toLowerCase()==='play';
+  if(m.type==='player:adStart')rutubeState.ad=true;
+  if(m.type==='player:adEnd')rutubeState.ad=false;
+  if(m.type==='player:error')status('Ошибка RUTUBE: '+String(d.text||d.code||'неизвестно'));
+  if(m.type==='player:ready')$('syncBadge').textContent='● RUTUBE готов';
+});
 
 async function setMovie() {
   if(!currentRoom) return status('Сначала войди в комнату.');
@@ -779,9 +862,24 @@ $('chatInput').addEventListener('keydown',e=>{
 function addMessage(name,message) {
   const d = document.createElement('div');
   d.className = 'message';
-  d.textContent = name+': '+message;
+  const n = document.createElement('b'); n.textContent = name;
+  const t = document.createElement('span'); t.textContent = message;
+  d.append(n,t);
   $('chatMessages').appendChild(d);
   $('chatMessages').scrollTop = $('chatMessages').scrollHeight;
+}
+
+function addReaction(name,reaction) {
+  const d=document.createElement('div'); d.className='message';
+  d.textContent=name+' '+reaction;
+  $('chatMessages').appendChild(d);
+  $('chatMessages').scrollTop=$('chatMessages').scrollHeight;
+}
+
+async function sendReaction(reaction) {
+  if(!currentRoom) return status('Сначала войди в комнату.');
+  try { await api('/api/rooms/'+encodeURIComponent(currentRoom)+'/reaction','POST',{reaction}); }
+  catch(e) { status(e.message); }
 }
 
 async function pollEvents() {
@@ -810,8 +908,16 @@ async function pollEvents() {
         applyPlayback({...d,updated:e.created});
       }
 
-      if(e.type === 'joined' || e.type === 'left') {
+      if(e.type === 'joined' || e.type === 'left' || e.type === 'owner_changed') {
+        if(e.type === 'owner_changed') roomOwnerId = Number(d.owner) || roomOwnerId;
         await refreshRoom();
+        if(e.type === 'joined' && voiceOn && Number(e.user_id)!==Number(me?.id)) {
+          sendSignal(Number(e.user_id),{type:'hello'}).catch(()=>{});
+        }
+      }
+      if(e.type === 'reaction') addReaction(d.name || 'Участник',d.reaction || '✨');
+      if(e.type === 'signal' && Number(d.to)===Number(me?.id)) {
+        handleSignal(Number(e.user_id),d.signal).catch(err=>console.log('voice signal',err));
       }
     }
   } catch(e) {
@@ -820,44 +926,147 @@ async function pollEvents() {
 }
 
 function applyPlayback(d) {
-  if(videoSync || !direct(currentMovie)) return;
-
-  const v = $('video');
-  if(!v.src) return;
-
-  videoSync = true;
-
-  let p = Math.max(0,Number(d.position) || 0);
-  if(d.playing && Number.isFinite(Number(d.updated)) && Number(d.updated) > 0) {
-    p += Math.max(0,Date.now()/1000-Number(d.updated));
+  if(videoSync)return;
+  let p=Math.max(0,Number(d.position)||0);
+  if(d.playing&&Number(d.updated)>0)p+=Math.max(0,Date.now()/1000-Number(d.updated));
+  videoSync=true;
+  if(direct(currentMovie)) {
+    const v=$('video');
+    if(v.src) {
+      if(Math.abs(v.currentTime-p)>1.5){try{v.currentTime=p;}catch(e){}}
+      if(d.playing&&v.paused)v.play().catch(()=>{});
+      else if(!d.playing&&!v.paused)v.pause();
+    }
+  } else if(ytId(currentMovie)) {
+    if(!ytPlayer||typeof ytPlayer.getCurrentTime!=='function'||ytPlayer.getPlayerState()===-1)pendingPlayback=d;
+    else {
+      if(Math.abs((ytPlayer.getCurrentTime()||0)-p)>1.8)ytPlayer.seekTo(p,true);
+      if(d.playing&&ytPlayer.getPlayerState()!==YT.PlayerState.PLAYING)ytPlayer.playVideo();
+      else if(!d.playing&&ytPlayer.getPlayerState()===YT.PlayerState.PLAYING)ytPlayer.pauseVideo();
+    }
+  } else if(rutubeId(currentMovie)&&rutubeFrame) {
+    if(Math.abs(rutubeState.position-p)>1.8)postRutube('player:setCurrentTime',{time:p});
+    if(d.playing&&!rutubeState.playing)postRutube('player:play');
+    else if(!d.playing&&rutubeState.playing)postRutube('player:pause');
   }
-
-  if(Math.abs(v.currentTime-p) > 1.5) {
-    try { v.currentTime = p; } catch(e) {}
-  }
-
-  if(d.playing && v.paused) v.play().catch(()=>{});
-  else if(!d.playing && !v.paused) v.pause();
-
-  setTimeout(()=>videoSync=false,700);
+  setTimeout(()=>videoSync=false,1100);
 }
 
 async function sendPlayback() {
-  if(!currentRoom || videoSync || !direct(currentMovie)) return;
-
-  const v = $('video');
-
+  if(!currentRoom||videoSync||Number(me?.id)!==roomOwnerId)return;
+  let playing=false,position=0;
+  if(direct(currentMovie)){playing=!$('video').paused;position=$('video').currentTime||0;}
+  else if(ytId(currentMovie)&&ytPlayer&&typeof ytPlayer.getCurrentTime==='function'){
+    playing=ytPlayer.getPlayerState()===YT.PlayerState.PLAYING;position=ytPlayer.getCurrentTime()||0;
+  } else if(rutubeId(currentMovie)&&rutubeFrame){
+    if(rutubeState.ad)return;
+    playing=!!rutubeState.playing;position=rutubeState.position||0;
+  } else return;
   try {
-    await api('/api/rooms/'+encodeURIComponent(currentRoom)+'/playback','POST',{
-      playing:!v.paused,
-      position:v.currentTime || 0
-    });
-  } catch(e) {}
+    await api('/api/rooms/'+encodeURIComponent(currentRoom)+'/playback','POST',{playing,position});
+    $('syncBadge').textContent='● Синхронизация';
+  } catch(e) { status(e.message); }
 }
 
 $('video').addEventListener('play',sendPlayback);
 $('video').addEventListener('pause',sendPlayback);
 $('video').addEventListener('seeked',sendPlayback);
+
+setInterval(()=>{
+  if(!currentRoom||Number(me?.id)!==roomOwnerId)return;
+  if(ytPlayer&&ytPlayer.getPlayerState&&ytPlayer.getPlayerState()===YT.PlayerState.PLAYING) {
+    const p=ytPlayer.getCurrentTime()||0;
+    if(Math.abs(p-(window._g4LastYt||p))>2.5)sendPlayback();
+    window._g4LastYt=p;
+  }
+  if(rutubeFrame&&!rutubeState.ad&&rutubeState.playing)sendPlayback();
+},2500);
+
+async function sendSignal(to,signal) {
+  if(!currentRoom)return;
+  await api('/api/rooms/'+encodeURIComponent(currentRoom)+'/signal','POST',{to,signal});
+}
+
+async function makePeer(peerId) {
+  if(!localStream||peerConnections.has(peerId))return peerConnections.get(peerId);
+  const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+  pc._pendingIce=[];
+  localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));
+  pc.onicecandidate=e=>{if(e.candidate)sendSignal(peerId,{type:'ice',candidate:e.candidate}).catch(()=>{});};
+  pc.ontrack=e=>{
+    let audio=document.getElementById('remote-audio-'+peerId);
+    if(!audio){audio=document.createElement('audio');audio.id='remote-audio-'+peerId;audio.autoplay=true;audio.playsInline=true;document.body.appendChild(audio);}
+    audio.srcObject=e.streams[0];audio.play().catch(()=>{});
+  };
+  pc.onconnectionstatechange=()=>{
+    if(['failed','closed','disconnected'].includes(pc.connectionState)) {
+      const a=document.getElementById('remote-audio-'+peerId);if(a)a.remove();
+    }
+  };
+  peerConnections.set(peerId,pc);
+  if(Number(me?.id)<Number(peerId)) {
+    const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+    await sendSignal(peerId,{type:'offer',sdp:pc.localDescription});
+  }
+  return pc;
+}
+
+async function handleSignal(from,s) {
+  if(!s)return;
+  if(s.type==='hello') {
+    if(localStream&&Number(me?.id)<Number(from))await makePeer(from);
+    return;
+  }
+  if(s.type==='leave'){closePeer(from);return;}
+  if(!localStream)return;
+  const pc=await makePeer(from);
+  if(s.type==='offer') {
+    await pc.setRemoteDescription(s.sdp);
+    for(const c of pc._pendingIce.splice(0)){try{await pc.addIceCandidate(c);}catch(e){}}
+    const answer=await pc.createAnswer();await pc.setLocalDescription(answer);
+    await sendSignal(from,{type:'answer',sdp:pc.localDescription});
+  } else if(s.type==='answer') {
+    await pc.setRemoteDescription(s.sdp);
+    for(const c of pc._pendingIce.splice(0)){try{await pc.addIceCandidate(c);}catch(e){}}
+  } else if(s.type==='ice') {
+    if(pc.remoteDescription)await pc.addIceCandidate(s.candidate);
+    else pc._pendingIce.push(s.candidate);
+  }
+}
+
+function closePeer(id) {
+  const pc=peerConnections.get(id);if(pc){try{pc.close();}catch(e){}peerConnections.delete(id);}
+  const a=document.getElementById('remote-audio-'+id);if(a)a.remove();
+}
+
+async function toggleVoice() {
+  if(voiceOn){await stopVoice();return;}
+  if(!currentRoom)return status('Сначала войди в комнату.');
+  try {
+    localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:false});
+    voiceOn=true;$('voiceButton').textContent='🔇 Выключить голос';
+    $('voiceStatus').textContent='Микрофон включён · подключаем участников…';
+    const info=await api('/api/rooms/'+encodeURIComponent(currentRoom));
+    for(const m of info.members||[])if(Number(m.user_id)!==Number(me?.id)) {
+      await sendSignal(Number(m.user_id),{type:'hello'});
+      if(Number(me?.id)<Number(m.user_id))await makePeer(Number(m.user_id));
+    }
+  } catch(e) {
+    await stopVoice();
+    status('Не удалось включить микрофон: '+e.message);
+  }
+}
+
+async function stopVoice() {
+  for(const id of peerConnections.keys()) {
+    sendSignal(Number(id),{type:'leave'}).catch(()=>{});
+    closePeer(id);
+  }
+  if(localStream)localStream.getTracks().forEach(t=>t.stop());
+  localStream=null;voiceOn=false;
+  $('voiceButton').textContent='🎙 Включить голос';
+  $('voiceStatus').textContent='Голосовой чат выключен';
+}
 
 function renderFavorites() {
   const ids = favoriteIds();
