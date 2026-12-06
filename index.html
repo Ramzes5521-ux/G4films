@@ -1165,7 +1165,9 @@ setInterval(()=>{
   ytLastSample={time,stamp:now};
 },1200);
 
-
+$('video').addEventListener('play',sendPlayback);
+$('video').addEventListener('pause',sendPlayback);
+$('video').addEventListener('seeked',sendPlayback);
 
 function renderFavorites() {
   const ids = favoriteIds();
