@@ -148,22 +148,12 @@ input:focus,textarea:focus,select:focus{border-color:#a47aff}
 
   <section id="homePage">
     <div class="hero">
-      <div class="eyebrow">WATCH PARTY • ВСЕ ВМЕСТЕ</div>
-      <h1>Смотри.<br>Общайся.<br>Будь рядом.</h1>
-      <p>Создай комнату, пригласи друзей и смотрите одно видео одновременно. Общайтесь в чате прямо во время просмотра.</p>
+      <div class="eyebrow">G4FILMS • ТВОЁ КИНОПРОСТРАНСТВО</div>
+      <h1>Выбирай.<br>Смотри.<br>Наслаждайся.</h1>
+      <p>Открывай интересные фильмы и видео, находи новые истории и сохраняй любимое в избранное.</p>
       <div class="hero-actions">
-        <button onclick="go('rooms')">＋ Создать комнату</button>
-        <button class="secondary" onclick="go('catalog')">▶ Найти видео</button>
+        <button onclick="go('catalog')">▶ Найти видео</button>
       </div>
-    </div>
-    <div class="panel">
-      <div class="section-head"><h2>Войти в комнату</h2><span class="badge">ПО КОДУ</span></div>
-      <div class="row"><input id="homeJoinCode" placeholder="Код приглашения"><button onclick="joinFromHome()">Войти</button></div>
-      <div class="small">Попроси друга отправить ссылку или код комнаты.</div>
-    </div>
-    <div class="section">
-      <div class="section-head"><h2>Открытые комнаты</h2><button class="ghost" onclick="loadRooms()">↻</button></div>
-      <div id="roomList" class="small">Загрузка комнат...</div>
     </div>
     <div class="section">
       <div class="section-head"><h2>🔥 Популярное</h2><button class="ghost" onclick="go('catalog')">Все видео</button></div>
@@ -189,7 +179,7 @@ input:focus,textarea:focus,select:focus{border-color:#a47aff}
   </section>
 
   <section id="roomsPage" class="hidden">
-    <div class="section-head"><div><div class="eyebrow">HANG OUT</div><h2>Твои комнаты</h2></div></div>
+    <div class="section-head"><div><div class="eyebrow">WATCH TOGETHER</div><h2>Комнаты</h2></div></div>
     <div class="panel">
       <h2>Создать watch party</h2>
       <input id="roomName" maxlength="60" placeholder="Название комнаты">
@@ -201,6 +191,10 @@ input:focus,textarea:focus,select:focus{border-color:#a47aff}
       <h2>Присоединиться по коду</h2>
       <div class="row"><input id="joinCode" placeholder="Код комнаты"><button onclick="joinRoom()">Войти</button></div>
       <input id="joinPassword" placeholder="Пароль, если комната закрытая">
+    </div>
+    <div class="section">
+      <div class="section-head"><h2>Открытые комнаты</h2><button class="ghost" onclick="loadRooms()">↻</button></div>
+      <div id="roomList" class="small">Загрузка комнат...</div>
     </div>
   </section>
 
@@ -363,7 +357,7 @@ function go(page) {
     b.classList.toggle('active',b.dataset.page === page);
   });
 
-  if(page === 'rooms' || page === 'home') loadRooms();
+  if(page === 'rooms') loadRooms();
   if(page === 'profile') renderFavorites();
   if(page === 'catalog') { loadCatalog(); loadSources(); }
   if(page === 'chat' && !currentRoom) {
@@ -562,11 +556,6 @@ function watchMovie(movie) {
     go('watch');
     status('Видео открыто. Создай комнату, чтобы смотреть вместе.');
   }
-}
-
-async function joinFromHome() {
-  $('joinCode').value = $('homeJoinCode').value.trim();
-  await joinRoom();
 }
 
 initCustomPlayer();
