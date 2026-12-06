@@ -996,6 +996,8 @@ function mountYoutubePlayer() {
 
 function loadMovie(url) {
   if(!url) return;
+  const previousSync=videoSync;
+  videoSync=true;
   currentMovie = url;
   const v = $('video');
   v.pause();
@@ -1011,6 +1013,7 @@ function loadMovie(url) {
     v.src = url;
     v.classList.remove('hidden');
     v.load();
+    videoSync=previousSync;
     return;
   }
 
@@ -1020,11 +1023,13 @@ function loadMovie(url) {
     $('youtubeBox').innerHTML = '<div id="youtubePlayer"></div>';
     pendingYoutubeId = id;
     ensureYoutubeAPI();
+    videoSync=previousSync;
     return;
   }
 
   v.classList.add('hidden');
   status('Не удалось распознать ссылку. Нужна прямая ссылка на видео или YouTube.');
+  videoSync=previousSync;
 }
 
 async function setMovie() {
