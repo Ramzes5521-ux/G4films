@@ -19,11 +19,8 @@
   --text: #f7f3ff;
   --muted: #aaa3c2;
 }
-
 * { box-sizing: border-box; }
-
 html { scroll-behavior: smooth; }
-
 body {
   margin: 0;
   background: radial-gradient(ellipse at 12% -5%,#38206a 0,transparent 34%),
@@ -33,9 +30,7 @@ body {
   font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
   padding-bottom: 92px;
 }
-
 button,input,select,textarea { font: inherit; }
-
 button {
   border: 0;
   border-radius: 13px;
@@ -45,22 +40,15 @@ button {
   font-weight: 750;
   cursor: pointer;
 }
-
 button:active { transform: scale(.97); }
-
 button.secondary {
   background: #292444;
   border: 1px solid var(--line);
   color: #e7dcff;
   box-shadow: none;
 }
-
-button.danger {
-  background: linear-gradient(120deg,#a53668,#d64d76);
-}
-
+button.danger { background: linear-gradient(120deg,#a53668,#d64d76); }
 button:disabled { opacity: .45; }
-
 input,select,textarea {
   width: 100%;
   padding: 14px;
@@ -71,11 +59,8 @@ input,select,textarea {
   border-radius: 13px;
   outline: none;
 }
-
 textarea { min-height: 84px; }
-
 .hidden { display: none !important; }
-
 .topbar {
   display: flex;
   align-items: center;
@@ -84,7 +69,6 @@ textarea { min-height: 84px; }
   max-width: 1100px;
   margin: auto;
 }
-
 .brand {
   font-size: 25px;
   font-weight: 950;
@@ -93,7 +77,6 @@ textarea { min-height: 84px; }
   background-clip: text;
   color: transparent;
 }
-
 .brand small {
   display: block;
   color: #a89bc9;
@@ -101,7 +84,6 @@ textarea { min-height: 84px; }
   letter-spacing: 3px;
   margin-top: 3px;
 }
-
 .avatar {
   width: 39px;
   height: 39px;
@@ -111,13 +93,7 @@ textarea { min-height: 84px; }
   background: linear-gradient(135deg,#8154ec,#cf56e9);
   font-weight: 900;
 }
-
-.wrap {
-  max-width: 1100px;
-  margin: auto;
-  padding: 0 14px;
-}
-
+.wrap { max-width: 1100px; margin: auto; padding: 0 14px; }
 .hero {
   position: relative;
   min-height: 410px;
@@ -134,25 +110,16 @@ textarea { min-height: 84px; }
   margin: 5px 0 22px;
   box-shadow: 0 22px 60px #0007;
 }
-
 .hero-content { position: relative; max-width: 520px; }
 .eyebrow { font-size: 10px; letter-spacing: 2px; color: #d7baff; font-weight: 800; }
 .hero h1 { font-size: clamp(29px,7vw,48px); line-height: 1.02; margin: 12px 0; }
 .hero p { color: #d2cce2; font-size: 13px; line-height: 1.55; }
 .hero-actions { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 18px; }
-
 .section { margin: 25px 0; }
 .section-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 13px; }
 .section h2 { font-size: 19px; margin: 0; }
 .hint,.small { font-size: 11px; color: var(--muted); }
-
-.rail {
-  display: flex;
-  gap: 12px;
-  overflow-x: auto;
-  padding: 2px 2px 12px;
-}
-
+.rail { display: flex; gap: 12px; overflow-x: auto; padding: 2px 2px 12px; }
 .poster-card { flex: 0 0 132px; cursor: pointer; }
 .poster-card img,.poster-fallback {
   width: 100%;
@@ -162,32 +129,26 @@ textarea { min-height: 84px; }
   background: linear-gradient(145deg,#493078,#111329);
   border: 1px solid var(--line);
 }
-
 .poster-title { font-size: 12px; font-weight: 800; margin: 8px 2px 3px; }
 .poster-meta { font-size: 10px; color: var(--muted); }
-
 .grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 13px; }
-
 .movie-card {
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 17px;
   background: linear-gradient(150deg,#211c3e,#111024);
 }
-
 .movie-card img,.movie-card .poster-fallback {
   width: 100%;
   aspect-ratio: 2/3;
   object-fit: cover;
 }
-
 .movie-info { padding: 10px; }
 .movie-title { font-size: 13px; font-weight: 850; }
 .movie-genre { font-size: 10px; color: #d7baff; margin: 6px 0; }
 .movie-desc { font-size: 11px; color: var(--muted); }
 .movie-actions { display: flex; gap: 5px; margin-top: 9px; }
 .movie-actions button { padding: 9px 7px; font-size: 10px; flex: 1; }
-
 .panel {
   padding: 17px;
   margin: 13px 0;
@@ -195,13 +156,11 @@ textarea { min-height: 84px; }
   border-radius: 19px;
   background: linear-gradient(145deg,#201b3cdd,#111024ee);
 }
-
 .panel h2 { font-size: 18px; margin: 3px 0 12px; }
 .row { display: flex; gap: 8px; align-items: center; }
 .row>* { min-width: 0; }
 .row input { flex: 1; }
 .status { font-size: 12px; color: #c9aaff; margin: 12px 0; overflow-wrap: anywhere; }
-
 .bottom-nav {
   position: fixed;
   bottom: 0;
@@ -215,7 +174,6 @@ textarea { min-height: 84px; }
   border-top: 1px solid var(--line);
   backdrop-filter: blur(20px);
 }
-
 .nav-btn {
   background: transparent;
   box-shadow: none;
@@ -228,10 +186,8 @@ textarea { min-height: 84px; }
   font-size: 9px;
   min-width: 45px;
 }
-
 .nav-btn span:first-child { font-size: 19px; }
 .nav-btn.active { color: #d5b9ff; background: #8755f522; }
-
 .room-item {
   padding: 12px;
   border: 1px solid var(--line);
@@ -239,7 +195,6 @@ textarea { min-height: 84px; }
   margin: 8px 0;
   background: #15132b;
 }
-
 .member {
   display: inline-block;
   padding: 6px 9px;
@@ -249,7 +204,6 @@ textarea { min-height: 84px; }
   font-size: 10px;
   margin: 3px;
 }
-
 .messages {
   height: 240px;
   overflow: auto;
@@ -257,7 +211,6 @@ textarea { min-height: 84px; }
   border-radius: 13px;
   background: #0b0918;
 }
-
 .message {
   padding: 9px 11px;
   background: #282144;
@@ -266,13 +219,11 @@ textarea { min-height: 84px; }
   margin: 7px 0;
   font-size: 12px;
 }
-
 video { width: 100%; background: #000; border-radius: 14px; max-height: 65vh; }
 #youtubeBox iframe { width: 100%; aspect-ratio: 16/9; border: 0; border-radius: 14px; }
 .empty { text-align: center; padding: 25px; color: var(--muted); border: 1px dashed var(--line); border-radius: 14px; }
 .badge { display: inline-block; background: #7548e9; border-radius: 20px; padding: 4px 8px; font-size: 10px; }
 #adminPanel { border-color: #b36bff66; }
-
 .profile-line { display: flex; align-items: center; gap: 12px; }
 .profile-avatar {
   width: 52px;
@@ -283,8 +234,6 @@ video { width: 100%; background: #000; border-radius: 14px; max-height: 65vh; }
   place-items: center;
   font-size: 23px;
 }
-
-/* Полноэкранный Atodo */
 #atodoPage {
   position: fixed;
   inset: 0;
@@ -292,7 +241,6 @@ video { width: 100%; background: #000; border-radius: 14px; max-height: 65vh; }
   background: #080817;
   overflow: hidden;
 }
-
 #atodoFrame {
   display: block;
   width: 100%;
@@ -301,7 +249,6 @@ video { width: 100%; background: #000; border-radius: 14px; max-height: 65vh; }
   border: 0;
   background: #080817;
 }
-
 .atodo-back {
   position: absolute;
   z-index: 1001;
@@ -315,32 +262,21 @@ video { width: 100%; background: #000; border-radius: 14px; max-height: 65vh; }
   color: white;
   font-size: 12px;
 }
-
-/* Скрываем обычную оболочку G4films, пока открыт Atodo */
-body.msx-open {
-  padding: 0;
-  overflow: hidden;
-}
-
+body.msx-open { padding: 0; overflow: hidden; }
 body.msx-open .topbar,
 body.msx-open .bottom-nav,
-body.msx-open #status {
-  display: none !important;
-}
-
+body.msx-open #status { display: none !important; }
 body.msx-open main.wrap {
   max-width: none;
   width: 100%;
   padding: 0;
   margin: 0;
 }
-
 @media(min-width:650px) {
   .grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
   .poster-card { flex-basis: 160px; }
   .hero { min-height: 480px; padding: 38px; }
 }
-
 @media(max-width:390px) {
   .hero { min-height: 370px; padding: 19px; }
   .poster-card { flex-basis: 118px; }
@@ -349,20 +285,17 @@ body.msx-open main.wrap {
 </head>
 
 <body>
-
 <header class="topbar">
   <div class="brand">G4FILMS<small>ТВОЙ ЛИЧНЫЙ КИНОТЕАТР</small></div>
   <div class="avatar" id="avatar">G</div>
 </header>
 
 <main class="wrap">
-
 <div id="authWarning" class="panel hidden">
   <h2>Открой G4films в Telegram</h2>
   <p class="small">Запусти приложение через кнопку Open App в профиле @G4filmsBot.</p>
 </div>
 
-<!-- Новый раздел Atodo -->
 <section id="atodoPage" class="hidden">
   <iframe
     id="atodoFrame"
@@ -385,12 +318,10 @@ body.msx-open main.wrap {
       </div>
     </div>
   </div>
-
   <div class="section">
     <div class="section-head"><h2>🔥 Популярное в G4films</h2></div>
     <div id="popularRail" class="rail"><div class="empty">Загружаем кино...</div></div>
   </div>
-
   <div class="section">
     <div class="section-head"><h2>✨ Недавно добавлено</h2></div>
     <div id="newRail" class="rail"><div class="empty">Загружаем...</div></div>
@@ -439,21 +370,21 @@ body.msx-open main.wrap {
     </div>
     <div id="members" style="margin-top:10px"></div>
   </div>
+
   <div class="panel">
-    <h2>▶ Сейчас смотрим</h2>
-    <input id="movieUrl" placeholder="Ссылка на MP4 или YouTube">
-    <button onclick="setMovie()">Запустить для всех</button>
+    <h2>🎬 Смотреть через Atodo</h2>
+    <p class="small">Открой каталог Atodo и выбери фильм. Сейчас Atodo работает как отдельный плеер внутри G4films. Управление его воспроизведением для всех участников комнаты ещё не подключено.</p>
+    <button onclick="go('atodo')">Открыть Atodo</button>
+  </div>
+
+  <div class="panel">
+    <h2>▶ Дополнительный видеоплеер</h2>
+    <p class="small">Для прямых MP4/WebM/OGG ссылок можно запустить совместное воспроизведение через комнату. Это не управляет плеером Atodo.</p>
+    <input id="movieUrl" placeholder="Прямая ссылка на MP4 или YouTube">
+    <button onclick="setMovie()">Запустить ссылку для комнаты</button>
     <video id="video" controls playsinline preload="metadata" class="hidden"></video>
     <div id="youtubeBox"></div>
-    <div class="small">Синхронизация доступна для прямых MP4/WebM/OGG ссылок.</div>
-  </div>
-  <div class="panel">
-    <h2>🎙 Голосовая связь</h2>
-    <div id="voiceStatus" class="status">Микрофон выключен.</div>
-    <div class="row">
-      <button onclick="startVoice()">Включить</button>
-      <button class="secondary" onclick="stopVoice()">Выключить</button>
-    </div>
+    <div class="small">Синхронизация работает только для прямых видеоссылок, поддерживаемых браузером.</div>
   </div>
 </section>
 
@@ -461,12 +392,9 @@ body.msx-open main.wrap {
   <div class="panel">
     <h2>💬 Чат комнаты</h2>
     <div id="chatMessages" class="messages"></div>
-    <div class="row"><input id="chatInput" placeholder="Сообщение..." maxlength="2000"><button onclick="sendChat()">➤</button></div>
     <div class="row">
-      <button class="secondary" onclick="sendReaction('❤️')">❤️</button>
-      <button class="secondary" onclick="sendReaction('😂')">😂</button>
-      <button class="secondary" onclick="sendReaction('🔥')">🔥</button>
-      <button class="secondary" onclick="sendReaction('😮')">😮</button>
+      <input id="chatInput" placeholder="Сообщение..." maxlength="2000">
+      <button onclick="sendChat()">➤</button>
     </div>
   </div>
 </section>
@@ -528,76 +456,84 @@ const API = 'https://g4films.fadehost.app';
 const initData = tg?.initData || '';
 const me = tg?.initDataUnsafe?.user || null;
 
-let isAdmin=false,currentRoom=null,eventCursor=0,pollTimer=null;
-let currentMovie='',videoSync=false,editingFilmId=null,searchTimer=null;
-let localStream=null,peers={},movies=[];
-let previousPage='home';
+let isAdmin = false;
+let currentRoom = null;
+let eventCursor = 0;
+let pollTimer = null;
+let currentMovie = '';
+let videoSync = false;
+let editingFilmId = null;
+let searchTimer = null;
+let movies = [];
+let previousPage = 'home';
 
 const $ = id => document.getElementById(id);
 
 function status(s) {
-  $('status').textContent=s;
+  $('status').textContent = s;
 }
 
 function esc(s) {
-  return String(s??'').replace(/[&<>"']/g,c=>({
+  return String(s ?? '').replace(/[&<>"']/g,c=>({
     '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
   }[c]));
 }
 
 async function api(path,method='GET',data=null) {
   if(!initData) throw Error('Открой приложение внутри Telegram.');
-  const opt={method,headers:{'X-Telegram-Init-Data':initData}};
-  if(data!==null) {
-    opt.headers['Content-Type']='application/json';
-    opt.body=JSON.stringify(data);
+  const opt = {
+    method,
+    headers: {'X-Telegram-Init-Data':initData}
+  };
+  if(data !== null) {
+    opt.headers['Content-Type'] = 'application/json';
+    opt.body = JSON.stringify(data);
   }
-  const r=await fetch(API+path,opt);
-  const j=await r.json().catch(()=>({}));
-  if(!r.ok) throw Error(j.error||('Ошибка сервера '+r.status));
+  const r = await fetch(API+path,opt);
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok) throw Error(j.error || ('Ошибка сервера '+r.status));
   return j;
 }
 
 function go(page) {
-  if(page!=='atodo') previousPage=page;
+  if(page !== 'atodo') previousPage = page;
 
-  const pages=['home','catalog','atodo','rooms','watch','chat','profile'];
+  const pages = ['home','catalog','atodo','rooms','watch','chat','profile'];
   pages.forEach(p=>{
-    $(p+'Page').classList.toggle('hidden',p!==page);
+    $(p+'Page').classList.toggle('hidden',p !== page);
   });
 
-  document.body.classList.toggle('msx-open',page==='atodo');
+  document.body.classList.toggle('msx-open',page === 'atodo');
 
   document.querySelectorAll('.nav-btn').forEach(b=>{
-    b.classList.toggle('active',b.dataset.page===page);
+    b.classList.toggle('active',b.dataset.page === page);
   });
 
-  if(page==='rooms') loadRooms();
-  if(page==='profile') renderFavorites();
-  if(page==='catalog') loadCatalog();
-  if(page==='chat'&&!currentRoom) status('Сначала войди в комнату, чтобы пользоваться чатом.');
+  if(page === 'rooms') loadRooms();
+  if(page === 'profile') renderFavorites();
+  if(page === 'catalog') loadCatalog();
+  if(page === 'chat' && !currentRoom) {
+    status('Сначала войди в комнату, чтобы пользоваться чатом.');
+  }
 
-  if(page!=='atodo') window.scrollTo({top:0,behavior:'smooth'});
+  if(page !== 'atodo') window.scrollTo({top:0,behavior:'smooth'});
 }
 
 function closeAtodo() {
-  go(previousPage||'home');
-}
-
-function genreGo(g) {
-  $('genreFilter').value=g;
-  go('catalog');
-  loadCatalog();
+  go(previousPage || 'home');
 }
 
 function favoriteIds() {
-  try { return JSON.parse(localStorage.getItem('g4f_favs')||'[]'); }
-  catch(e) { return []; }
+  try {
+    return JSON.parse(localStorage.getItem('g4f_favs') || '[]');
+  } catch(e) {
+    return [];
+  }
 }
 
 function toggleFavorite(id) {
-  let a=favoriteIds();
-  a=a.includes(id)?a.filter(x=>x!==id):[...a,id];
+  let a = favoriteIds();
+  a = a.includes(id) ? a.filter(x=>x !== id) : [...a,id];
   localStorage.setItem('g4f_favs',JSON.stringify(a));
   renderRails();
   renderFavorites();
@@ -606,35 +542,35 @@ function toggleFavorite(id) {
 
 function posterNode(movie) {
   if(movie.poster) {
-    const img=document.createElement('img');
-    img.src=movie.poster;
-    img.alt=movie.title||'Постер';
-    img.loading='lazy';
-    img.onerror=()=>{
-      const f=document.createElement('div');
-      f.className='poster-fallback';
-      f.textContent='🎬';
+    const img = document.createElement('img');
+    img.src = movie.poster;
+    img.alt = movie.title || 'Постер';
+    img.loading = 'lazy';
+    img.onerror = ()=>{
+      const f = document.createElement('div');
+      f.className = 'poster-fallback';
+      f.textContent = '🎬';
       img.replaceWith(f);
     };
     return img;
   }
-  const f=document.createElement('div');
-  f.className='poster-fallback';
-  f.textContent='🎬';
+  const f = document.createElement('div');
+  f.className = 'poster-fallback';
+  f.textContent = '🎬';
   return f;
 }
 
 function card(movie) {
-  const el=document.createElement('article');
-  el.className='movie-card';
+  const el = document.createElement('article');
+  el.className = 'movie-card';
   el.appendChild(posterNode(movie));
 
-  const info=document.createElement('div');
-  info.className='movie-info';
-  info.innerHTML=`
+  const info = document.createElement('div');
+  info.className = 'movie-info';
+  info.innerHTML = `
     <div class="movie-title">${esc(movie.title)}</div>
-    <div class="movie-genre">${esc(movie.genre||'Кино')}</div>
-    <div class="movie-desc">${esc(movie.description||'')}</div>
+    <div class="movie-genre">${esc(movie.genre || 'Кино')}</div>
+    <div class="movie-desc">${esc(movie.description || '')}</div>
     <div class="movie-actions">
       <button data-watch>▶ Смотреть</button>
       <button class="secondary" data-fav>${favoriteIds().includes(movie.id)?'♥':'♡'}</button>
@@ -642,12 +578,12 @@ function card(movie) {
     ${isAdmin?'<div class="movie-actions"><button class="secondary" data-edit>Изменить</button><button class="danger" data-delete>Удалить</button></div>':''}
   `;
 
-  info.querySelector('[data-watch]').onclick=()=>watchMovie(movie);
-  info.querySelector('[data-fav]').onclick=()=>toggleFavorite(movie.id);
+  info.querySelector('[data-watch]').onclick = ()=>watchMovie(movie);
+  info.querySelector('[data-fav]').onclick = ()=>toggleFavorite(movie.id);
 
   if(isAdmin) {
-    info.querySelector('[data-edit]').onclick=()=>editFilm(movie);
-    info.querySelector('[data-delete]').onclick=()=>deleteFilm(movie);
+    info.querySelector('[data-edit]').onclick = ()=>editFilm(movie);
+    info.querySelector('[data-delete]').onclick = ()=>deleteFilm(movie);
   }
 
   el.appendChild(info);
@@ -655,88 +591,88 @@ function card(movie) {
 }
 
 function railCard(movie) {
-  const el=document.createElement('div');
-  el.className='poster-card';
+  const el = document.createElement('div');
+  el.className = 'poster-card';
   el.appendChild(posterNode(movie));
 
-  const t=document.createElement('div');
-  t.className='poster-title';
-  t.textContent=movie.title;
+  const t = document.createElement('div');
+  t.className = 'poster-title';
+  t.textContent = movie.title;
 
-  const m=document.createElement('div');
-  m.className='poster-meta';
-  m.textContent=movie.genre||'Фильм';
+  const m = document.createElement('div');
+  m.className = 'poster-meta';
+  m.textContent = movie.genre || 'Фильм';
 
   el.append(t,m);
-  el.onclick=()=>watchMovie(movie);
+  el.onclick = ()=>watchMovie(movie);
   return el;
 }
 
 function renderRails() {
-  const sorted=[...movies].reverse();
-  $('popularRail').innerHTML='';
-  $('newRail').innerHTML='';
+  const sorted = [...movies].reverse();
+  $('popularRail').innerHTML = '';
+  $('newRail').innerHTML = '';
 
   sorted.slice(0,12).forEach(m=>$('popularRail').appendChild(railCard(m)));
   movies.slice(0,12).forEach(m=>$('newRail').appendChild(railCard(m)));
 
   if(!movies.length) {
-    $('popularRail').innerHTML='<div class="empty">Добавь фильмы через админ-панель.</div>';
-    $('newRail').innerHTML='<div class="empty">Каталог пока пуст.</div>';
+    $('popularRail').innerHTML = '<div class="empty">Добавь фильмы через админ-панель.</div>';
+    $('newRail').innerHTML = '<div class="empty">Каталог пока пуст.</div>';
   }
 }
 
 async function loadCatalog() {
   if(!initData) return;
 
-  const grid=$('catalogGrid');
-  grid.innerHTML='<div class="empty">Загружаем фильмы...</div>';
+  const grid = $('catalogGrid');
+  grid.innerHTML = '<div class="empty">Загружаем фильмы...</div>';
 
   try {
-    const p=new URLSearchParams();
-    const q=$('catalogSearch').value.trim();
-    const g=$('genreFilter').value;
+    const p = new URLSearchParams();
+    const q = $('catalogSearch').value.trim();
+    const g = $('genreFilter').value;
 
     if(q) p.set('q',q);
     if(g) p.set('genre',g);
 
-    const data=await api('/api/catalog?'+p);
-    movies=data.movies||[];
+    const data = await api('/api/catalog?'+p);
+    movies = data.movies || [];
 
-    const genres=data.genres||[];
-    const sel=$('genreFilter');
-    const old=sel.value;
+    const genres = data.genres || [];
+    const sel = $('genreFilter');
+    const old = sel.value;
 
-    sel.innerHTML='<option value="">Все жанры</option>';
+    sel.innerHTML = '<option value="">Все жанры</option>';
     genres.forEach(x=>{
-      const o=document.createElement('option');
-      o.value=x;
-      o.textContent=x;
+      const o = document.createElement('option');
+      o.value = x;
+      o.textContent = x;
       sel.appendChild(o);
     });
 
-    sel.value=genres.includes(old)?old:'';
-    $('catalogCount').textContent=movies.length+' фильмов';
+    sel.value = genres.includes(old) ? old : '';
+    $('catalogCount').textContent = movies.length+' фильмов';
 
-    grid.innerHTML='';
+    grid.innerHTML = '';
     movies.forEach(m=>grid.appendChild(card(m)));
 
-    $('catalogEmpty').classList.toggle('hidden',movies.length>0);
-    if(!q&&!g) renderRails();
+    $('catalogEmpty').classList.toggle('hidden',movies.length > 0);
+    if(!q && !g) renderRails();
   } catch(e) {
-    grid.innerHTML='';
+    grid.innerHTML = '';
     $('catalogEmpty').classList.remove('hidden');
-    $('catalogEmpty').textContent=e.message;
+    $('catalogEmpty').textContent = e.message;
   }
 }
 
 function scheduleSearch() {
   clearTimeout(searchTimer);
-  searchTimer=setTimeout(loadCatalog,300);
+  searchTimer = setTimeout(loadCatalog,300);
 }
 
 function watchMovie(movie) {
-  $('movieUrl').value=movie.url||'';
+  $('movieUrl').value = movie.url || '';
   if(currentRoom) {
     setMovie();
   } else {
@@ -754,23 +690,23 @@ async function init() {
   }
 
   try {
-    const u=await api('/api/me');
-    isAdmin=!!u.is_admin;
+    const u = await api('/api/me');
+    isAdmin = !!u.is_admin;
 
-    $('profileName').textContent=u.name||'Участник';
-    $('profileUsername').textContent=u.username?'@'+u.username:'Участник G4films';
-    $('avatar').textContent=(u.name||'G').slice(0,1).toUpperCase();
+    $('profileName').textContent = u.name || 'Участник';
+    $('profileUsername').textContent = u.username ? '@'+u.username : 'Участник G4films';
+    $('avatar').textContent = (u.name || 'G').slice(0,1).toUpperCase();
 
     if(isAdmin) $('adminPanel').classList.remove('hidden');
 
     await loadCatalog();
     loadRooms();
 
-    const startParam=tg?.initDataUnsafe?.start_param||'';
+    const startParam = tg?.initDataUnsafe?.start_param || '';
     if(startParam.startsWith('join_')) {
-      const code=startParam.slice(5);
+      const code = startParam.slice(5);
       await api('/api/rooms/'+encodeURIComponent(code)+'/join','POST',{});
-      $('joinCode').value=code;
+      $('joinCode').value = code;
       await enterRoom(code);
       go('watch');
       status('Ты вошёл в комнату по приглашению.');
@@ -785,7 +721,7 @@ async function init() {
 async function saveFilm() {
   if(!isAdmin) return;
 
-  const data={
+  const data = {
     title:$('filmTitle').value.trim(),
     genre:$('filmGenre').value.trim(),
     poster:$('filmPoster').value.trim(),
@@ -798,29 +734,29 @@ async function saveFilm() {
     else await api('/api/catalog','POST',data);
 
     cancelEdit();
-    $('adminStatus').textContent='Каталог успешно обновлён.';
+    $('adminStatus').textContent = 'Каталог успешно обновлён.';
     await loadCatalog();
   } catch(e) {
-    $('adminStatus').textContent=e.message;
+    $('adminStatus').textContent = e.message;
   }
 }
 
 function editFilm(m) {
-  editingFilmId=m.id;
-  $('filmTitle').value=m.title||'';
-  $('filmGenre').value=m.genre||'';
-  $('filmPoster').value=m.poster||'';
-  $('filmUrl').value=m.url||'';
-  $('filmDescription').value=m.description||'';
-  $('saveFilmButton').textContent='Сохранить изменения';
+  editingFilmId = m.id;
+  $('filmTitle').value = m.title || '';
+  $('filmGenre').value = m.genre || '';
+  $('filmPoster').value = m.poster || '';
+  $('filmUrl').value = m.url || '';
+  $('filmDescription').value = m.description || '';
+  $('saveFilmButton').textContent = 'Сохранить изменения';
   $('cancelEditButton').classList.remove('hidden');
   $('adminPanel').scrollIntoView({behavior:'smooth'});
 }
 
 function cancelEdit() {
-  editingFilmId=null;
+  editingFilmId = null;
   ['filmTitle','filmGenre','filmPoster','filmUrl','filmDescription'].forEach(x=>$(x).value='');
-  $('saveFilmButton').textContent='Добавить фильм';
+  $('saveFilmButton').textContent = 'Добавить фильм';
   $('cancelEditButton').classList.add('hidden');
 }
 
@@ -837,21 +773,21 @@ async function deleteFilm(m) {
 
 async function createRoom() {
   try {
-    const priv=$('roomPrivate').value==='1';
-    const password=$('roomPassword').value;
+    const priv = $('roomPrivate').value === '1';
+    const password = $('roomPassword').value;
 
-    if(priv&&!password) {
+    if(priv && !password) {
       status('Укажи пароль для приватной комнаты.');
       return;
     }
 
-    const r=await api('/api/rooms','POST',{
-      name:$('roomName').value.trim()||'Комната G4films',
+    const r = await api('/api/rooms','POST',{
+      name:$('roomName').value.trim() || 'Комната G4films',
       private:priv,
       password
     });
 
-    $('joinCode').value=r.code;
+    $('joinCode').value = r.code;
     await enterRoom(r.code);
     go('watch');
     status('Комната создана!');
@@ -861,7 +797,7 @@ async function createRoom() {
 }
 
 async function joinRoom() {
-  const code=$('joinCode').value.trim();
+  const code = $('joinCode').value.trim();
   if(!code) {
     status('Введи код комнаты.');
     return;
@@ -883,23 +819,23 @@ async function loadRooms() {
   if(!initData) return;
 
   try {
-    const data=await api('/api/rooms');
-    $('roomList').innerHTML='';
+    const data = await api('/api/rooms');
+    $('roomList').innerHTML = '';
 
     if(!data.length) {
-      $('roomList').textContent='Пока нет открытых комнат.';
+      $('roomList').textContent = 'Пока нет открытых комнат.';
       return;
     }
 
     data.forEach(r=>{
-      const el=document.createElement('div');
-      el.className='room-item';
-      el.innerHTML=`<b>${esc(r.name)}</b><div class="small">Код: ${esc(r.code)}</div>`;
+      const el = document.createElement('div');
+      el.className = 'room-item';
+      el.innerHTML = `<b>${esc(r.name)}</b><div class="small">Код: ${esc(r.code)}</div>`;
 
-      const b=document.createElement('button');
-      b.textContent='Присоединиться';
-      b.onclick=()=>{
-        $('joinCode').value=r.code;
+      const b = document.createElement('button');
+      b.textContent = 'Присоединиться';
+      b.onclick = ()=>{
+        $('joinCode').value = r.code;
         joinRoom();
       };
 
@@ -907,18 +843,18 @@ async function loadRooms() {
       $('roomList').appendChild(el);
     });
   } catch(e) {
-    $('roomList').textContent=e.message;
+    $('roomList').textContent = e.message;
   }
 }
 
 async function enterRoom(code) {
-  currentRoom=code;
-  eventCursor=0;
-  $('chatMessages').innerHTML='';
+  currentRoom = code;
+  eventCursor = 0;
+  $('chatMessages').innerHTML = '';
   await refreshRoom();
 
   if(pollTimer) clearInterval(pollTimer);
-  pollTimer=setInterval(pollEvents,1600);
+  pollTimer = setInterval(pollEvents,1600);
   await pollEvents();
 }
 
@@ -926,20 +862,20 @@ async function refreshRoom() {
   if(!currentRoom) return;
 
   try {
-    const d=await api('/api/rooms/'+encodeURIComponent(currentRoom));
+    const d = await api('/api/rooms/'+encodeURIComponent(currentRoom));
 
-    $('roomInfo').textContent=d.name+' · Код '+d.code;
-    $('roomBadge').textContent=d.name;
-    $('members').innerHTML='';
+    $('roomInfo').textContent = d.name+' · Код '+d.code;
+    $('roomBadge').textContent = d.name;
+    $('members').innerHTML = '';
 
-    (d.members||[]).forEach(m=>{
-      const s=document.createElement('span');
-      s.className='member';
-      s.textContent=m.username||'Участник';
+    (d.members || []).forEach(m=>{
+      const s = document.createElement('span');
+      s.className = 'member';
+      s.textContent = m.username || 'Участник';
       $('members').appendChild(s);
     });
 
-    if(d.movie&&d.movie!==currentMovie) loadMovie(d.movie);
+    if(d.movie && d.movie !== currentMovie) loadMovie(d.movie);
     if(d.movie) applyPlayback(d);
   } catch(e) {
     status(e.message);
@@ -949,7 +885,7 @@ async function refreshRoom() {
 async function copyInvite() {
   if(!currentRoom) return status('Сначала войди в комнату.');
 
-  const link='https://t.me/G4filmsBot?startapp=join_'+currentRoom;
+  const link = 'https://t.me/G4filmsBot?startapp=join_'+currentRoom;
 
   try {
     if(navigator.clipboard?.writeText) {
@@ -967,37 +903,38 @@ async function leaveRoom() {
   if(!currentRoom) return;
 
   if(pollTimer) clearInterval(pollTimer);
-  pollTimer=null;
+  pollTimer = null;
 
   try {
     await api('/api/rooms/'+encodeURIComponent(currentRoom)+'/leave','POST',{});
   } catch(e) {}
 
-  stopVoice();
-  currentRoom=null;
-  currentMovie='';
-  eventCursor=0;
+  currentRoom = null;
+  currentMovie = '';
+  eventCursor = 0;
 
-  $('roomInfo').textContent='Сначала создай комнату или присоединись.';
-  $('roomBadge').textContent='Не в комнате';
-  $('members').innerHTML='';
-  $('chatMessages').innerHTML='';
+  $('roomInfo').textContent = 'Сначала создай комнату или присоединись.';
+  $('roomBadge').textContent = 'Не в комнате';
+  $('members').innerHTML = '';
+  $('chatMessages').innerHTML = '';
 
-  const v=$('video');
+  const v = $('video');
   v.pause();
   v.removeAttribute('src');
   v.load();
   v.classList.add('hidden');
-  $('youtubeBox').innerHTML='';
+  $('youtubeBox').innerHTML = '';
 
   go('rooms');
 }
 
 function ytId(url) {
   try {
-    const u=new URL(url);
-    if(u.hostname==='youtu.be') return u.pathname.slice(1).split('/')[0];
-    if(u.hostname.includes('youtube.com')) return u.searchParams.get('v')||u.pathname.split('/').filter(Boolean).pop();
+    const u = new URL(url);
+    if(u.hostname === 'youtu.be') return u.pathname.slice(1).split('/')[0];
+    if(u.hostname.includes('youtube.com')) {
+      return u.searchParams.get('v') || u.pathname.split('/').filter(Boolean).pop();
+    }
   } catch(e) {}
   return null;
 }
@@ -1009,29 +946,29 @@ function direct(url) {
 function loadMovie(url) {
   if(!url) return;
 
-  currentMovie=url;
-  const v=$('video');
+  currentMovie = url;
+  const v = $('video');
 
   v.pause();
   v.removeAttribute('src');
   v.load();
-  $('youtubeBox').innerHTML='';
+  $('youtubeBox').innerHTML = '';
 
   if(direct(url)) {
-    v.src=url;
+    v.src = url;
     v.classList.remove('hidden');
     v.load();
     return;
   }
 
-  const id=ytId(url);
+  const id = ytId(url);
 
   if(id) {
     v.classList.add('hidden');
-    const f=document.createElement('iframe');
-    f.src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(id);
-    f.allow='autoplay; encrypted-media; picture-in-picture';
-    f.allowFullscreen=true;
+    const f = document.createElement('iframe');
+    f.src = 'https://www.youtube-nocookie.com/embed/'+encodeURIComponent(id);
+    f.allow = 'autoplay; encrypted-media; picture-in-picture';
+    f.allowFullscreen = true;
     $('youtubeBox').appendChild(f);
     return;
   }
@@ -1043,85 +980,74 @@ function loadMovie(url) {
 async function setMovie() {
   if(!currentRoom) return status('Сначала войди в комнату.');
 
-  const url=$('movieUrl').value.trim();
+  const url = $('movieUrl').value.trim();
   if(!url) return status('Вставь ссылку на фильм.');
 
   try {
     await api('/api/rooms/'+encodeURIComponent(currentRoom)+'/movie','POST',{url});
     loadMovie(url);
-    status('Фильм запущен для участников.');
+    status('Ссылка отправлена участникам комнаты.');
   } catch(e) {
     status(e.message);
   }
 }
 
 async function sendChat() {
-  const input=$('chatInput');
-  const message=input.value.trim();
+  const input = $('chatInput');
+  const message = input.value.trim();
 
   if(!currentRoom) return status('Сначала войди в комнату.');
   if(!message) return;
 
   try {
     await api('/api/rooms/'+encodeURIComponent(currentRoom)+'/chat','POST',{message});
-    input.value='';
+    input.value = '';
   } catch(e) {
     status(e.message);
   }
 }
 
-async function sendReaction(e) {
-  if(!currentRoom) return status('Сначала войди в комнату.');
-  try {
-    await api('/api/rooms/'+encodeURIComponent(currentRoom)+'/chat','POST',{message:e});
-  } catch(x) {
-    status(x.message);
-  }
-}
-
 $('chatInput').addEventListener('keydown',e=>{
-  if(e.key==='Enter') sendChat();
+  if(e.key === 'Enter') sendChat();
 });
 
 function addMessage(name,message) {
-  const d=document.createElement('div');
-  d.className='message';
-  d.textContent=name+': '+message;
+  const d = document.createElement('div');
+  d.className = 'message';
+  d.textContent = name+': '+message;
   $('chatMessages').appendChild(d);
-  $('chatMessages').scrollTop=$('chatMessages').scrollHeight;
+  $('chatMessages').scrollTop = $('chatMessages').scrollHeight;
 }
 
 async function pollEvents() {
   if(!currentRoom) return;
 
   try {
-    const events=await api('/api/rooms/'+encodeURIComponent(currentRoom)+'/events?since='+eventCursor);
+    const events = await api(
+      '/api/rooms/'+encodeURIComponent(currentRoom)+'/events?since='+eventCursor
+    );
 
     for(const e of events) {
-      eventCursor=Math.max(eventCursor,Number(e.id)||0);
-      const d=e.data||{};
+      eventCursor = Math.max(eventCursor,Number(e.id) || 0);
+      const d = e.data || {};
 
-      if(e.type==='chat') addMessage(d.name||'Участник',d.message||'');
-
-      if(e.type==='movie'&&d.url) {
-        $('movieUrl').value=d.url;
-        if(d.url!==currentMovie) loadMovie(d.url);
+      if(e.type === 'chat') {
+        addMessage(d.name || 'Участник',d.message || '');
       }
 
-      if(e.type==='playback'&&Number(d.user_id)!==Number(me.id)) {
+      if(e.type === 'movie' && d.url) {
+        $('movieUrl').value = d.url;
+        if(d.url !== currentMovie) loadMovie(d.url);
+      }
+
+      // Автор события берётся из e.user_id, а не из e.data.
+      if(e.type === 'playback' && Number(e.user_id) !== Number(me?.id)) {
         applyPlayback({...d,updated:e.created});
       }
 
-      if(e.type==='joined') {
+      if(e.type === 'joined' || e.type === 'left') {
         await refreshRoom();
-        if(localStream&&Number(me.id)<Number(e.user_id)) await makeOffer(e.user_id);
       }
-
-      if(e.type==='signal'&&Number(d.target)===Number(me.id)&&Number(e.user_id)!==Number(me.id)) {
-        await handleSignal(e.user_id,d.signal);
-      }
-
-      if(e.type==='left') refreshRoom();
     }
   } catch(e) {
     console.log('events',e);
@@ -1129,37 +1055,37 @@ async function pollEvents() {
 }
 
 function applyPlayback(d) {
-  if(videoSync||!direct(currentMovie)) return;
+  if(videoSync || !direct(currentMovie)) return;
 
-  const v=$('video');
+  const v = $('video');
   if(!v.src) return;
 
-  videoSync=true;
+  videoSync = true;
 
-  let p=Math.max(0,Number(d.position)||0);
-  if(d.playing&&Number.isFinite(Number(d.updated))&&Number(d.updated)>0) {
-    p+=Math.max(0,Date.now()/1000-Number(d.updated));
+  let p = Math.max(0,Number(d.position) || 0);
+  if(d.playing && Number.isFinite(Number(d.updated)) && Number(d.updated) > 0) {
+    p += Math.max(0,Date.now()/1000-Number(d.updated));
   }
 
-  if(Math.abs(v.currentTime-p)>1.5) {
-    try { v.currentTime=p; } catch(e) {}
+  if(Math.abs(v.currentTime-p) > 1.5) {
+    try { v.currentTime = p; } catch(e) {}
   }
 
-  if(d.playing&&v.paused) v.play().catch(()=>{});
-  else if(!d.playing&&!v.paused) v.pause();
+  if(d.playing && v.paused) v.play().catch(()=>{});
+  else if(!d.playing && !v.paused) v.pause();
 
   setTimeout(()=>videoSync=false,700);
 }
 
 async function sendPlayback() {
-  if(!currentRoom||videoSync||!direct(currentMovie)) return;
+  if(!currentRoom || videoSync || !direct(currentMovie)) return;
 
-  const v=$('video');
+  const v = $('video');
 
   try {
     await api('/api/rooms/'+encodeURIComponent(currentRoom)+'/playback','POST',{
       playing:!v.paused,
-      position:v.currentTime||0
+      position:v.currentTime || 0
     });
   } catch(e) {}
 }
@@ -1168,174 +1094,13 @@ $('video').addEventListener('play',sendPlayback);
 $('video').addEventListener('pause',sendPlayback);
 $('video').addEventListener('seeked',sendPlayback);
 
-async function sendSignal(id,signal) {
-  return api('/api/rooms/'+encodeURIComponent(currentRoom)+'/signal','POST',{
-    target:Number(id),
-    signal
-  });
-}
-
-function newPeer(id) {
-  id=String(id);
-  if(peers[id]) return peers[id];
-
-  const pc=new RTCPeerConnection({
-    iceServers:[{urls:'stun:stun.l.google.com:19302'}]
-  });
-
-  const state={
-    pc,
-    polite:Number(me.id)>Number(id),
-    makingOffer:false,
-    ignoreOffer:false,
-    pending:[]
-  };
-
-  peers[id]=state;
-
-  if(localStream) localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));
-
-  pc.onicecandidate=e=>{
-    if(e.candidate) sendSignal(id,{type:'ice',candidate:e.candidate.toJSON()}).catch(()=>{});
-  };
-
-  pc.ontrack=e=>{
-    let a=$('audio-'+id);
-
-    if(!a) {
-      a=document.createElement('audio');
-      a.id='audio-'+id;
-      a.autoplay=true;
-      a.playsInline=true;
-      document.body.appendChild(a);
-    }
-
-    if(e.streams[0]) {
-      a.srcObject=e.streams[0];
-      a.play().catch(()=>{});
-    }
-  };
-
-  pc.onconnectionstatechange=()=>{
-    if(pc.connectionState==='failed') {
-      $('voiceStatus').textContent='Не удалось соединиться: возможно, нужен TURN-сервер.';
-    }
-  };
-
-  return state;
-}
-
-async function negotiate(id,s) {
-  if(s.makingOffer||s.pc.signalingState!=='stable') return;
-
-  try {
-    s.makingOffer=true;
-    await s.pc.setLocalDescription();
-    await sendSignal(id,{type:'description',description:s.pc.localDescription});
-  } catch(e) {
-    console.log('voice negotiation',e);
-  } finally {
-    s.makingOffer=false;
-  }
-}
-
-async function makeOffer(id) {
-  const s=newPeer(id);
-
-  if(localStream) {
-    localStream.getTracks().forEach(t=>{
-      if(!s.pc.getSenders().some(x=>x.track===t)) s.pc.addTrack(t,localStream);
-    });
-  }
-
-  await negotiate(String(id),s);
-}
-
-async function handleSignal(id,sig) {
-  const s=newPeer(id);
-  const pc=s.pc;
-
-  try {
-    if(sig.type==='description') {
-      const desc=sig.description;
-      const collision=desc.type==='offer'&&(s.makingOffer||pc.signalingState!=='stable');
-
-      s.ignoreOffer=!s.polite&&collision;
-      if(s.ignoreOffer) return;
-
-      if(collision&&s.polite) await pc.setLocalDescription({type:'rollback'});
-
-      await pc.setRemoteDescription(desc);
-
-      while(s.pending.length) await pc.addIceCandidate(s.pending.shift());
-
-      if(desc.type==='offer') {
-        await pc.setLocalDescription();
-        await sendSignal(id,{type:'description',description:pc.localDescription});
-      }
-    } else if(sig.type==='ice') {
-      if(pc.remoteDescription) await pc.addIceCandidate(sig.candidate);
-      else s.pending.push(sig.candidate);
-    }
-  } catch(e) {
-    console.log('signal',e);
-  }
-}
-
-async function startVoice() {
-  if(!currentRoom) return status('Сначала войди в комнату.');
-  if(localStream) return;
-
-  $('voiceStatus').textContent='Запрашиваем доступ к микрофону...';
-
-  try {
-    localStream=await navigator.mediaDevices.getUserMedia({
-      audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},
-      video:false
-    });
-
-    const room=await api('/api/rooms/'+encodeURIComponent(currentRoom));
-
-    for(const m of room.members||[]) {
-      if(Number(m.user_id)!==Number(me.id)) {
-        const s=newPeer(m.user_id);
-        localStream.getTracks().forEach(t=>{
-          if(!s.pc.getSenders().some(x=>x.track===t)) s.pc.addTrack(t,localStream);
-        });
-        if(Number(me.id)<Number(m.user_id)) await makeOffer(m.user_id);
-      }
-    }
-
-    $('voiceStatus').textContent='Микрофон включён.';
-  } catch(e) {
-    stopVoice();
-    $('voiceStatus').textContent='Не удалось включить микрофон: '+e.message;
-  }
-}
-
-function stopVoice() {
-  if(localStream) {
-    localStream.getTracks().forEach(t=>t.stop());
-    localStream=null;
-  }
-
-  Object.values(peers).forEach(s=>{
-    try { s.pc.close(); } catch(e) {}
-  });
-
-  peers={};
-  document.querySelectorAll('audio[id^="audio-"]').forEach(a=>a.remove());
-
-  if($('voiceStatus')) $('voiceStatus').textContent='Микрофон выключен.';
-}
-
 function renderFavorites() {
-  const ids=favoriteIds();
-  const arr=movies.filter(m=>ids.includes(m.id));
+  const ids = favoriteIds();
+  const arr = movies.filter(m=>ids.includes(m.id));
 
-  $('favoritesGrid').innerHTML='';
+  $('favoritesGrid').innerHTML = '';
   arr.forEach(m=>$('favoritesGrid').appendChild(card(m)));
-  $('favoritesEmpty').classList.toggle('hidden',arr.length>0);
+  $('favoritesEmpty').classList.toggle('hidden',arr.length > 0);
 }
 
 init();
