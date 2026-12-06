@@ -2,7 +2,8 @@
 import os
 import uuid
 import logging
-
+import threading
+from flask import Flask, request, jsonify
 from telegram import Update
 from telegram.ext import (
     Application,
@@ -16,7 +17,11 @@ logging.basicConfig(level=logging.INFO)
 
 TOKEN = os.getenv("BOT_TOKEN")
 BOT_USERNAME = "G4filmsBot"
+web = Flask(__name__)
 
+@web.route("/")
+def home():
+    return "G4films API is running!"
 rooms = {}
 user_rooms = {}
 
@@ -171,6 +176,16 @@ def main():
     app.add_handler(
         MessageHandler(filters.TEXT & ~filters.COMMAND, movie_link)
     )
+
+        threading.Thread(
+        target=lambda: web.run(
+            host="0.0.0.0",
+            port=int(os.environ.get("PORT", 8080)),
+            debug=False,
+            use_reloader=False
+        ),
+        daemon=True
+    ).start()
 
     app.run_polling()
 
