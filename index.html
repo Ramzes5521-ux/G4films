@@ -21,6 +21,7 @@ h2{font-size:20px;margin-top:27px}
 .movies{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .movie{background:#171A2B;border:1px solid #292D45;border-radius:15px;overflow:hidden}
 .poster{height:190px;background:linear-gradient(145deg,#38265F,#171A2B);display:flex;align-items:center;justify-content:center;font-size:48px}
+.poster img{width:100%;height:100%;object-fit:cover}
 .movie-info{padding:12px}
 .movie h3{font-size:15px;margin:0 0 7px}
 .movie p{font-size:12px;color:#A5A6BB;min-height:30px}
@@ -28,6 +29,13 @@ h2{font-size:20px;margin-top:27px}
 .add{margin-top:25px;padding:17px;background:#171A2B;border-radius:16px}
 .add input{width:100%;padding:12px;margin:6px 0;background:#090B16;border:1px solid #39305E;border-radius:9px;color:white}
 .add button{width:100%;margin-top:8px}
+.player-modal{display:none;position:fixed;inset:0;background:#05060D;z-index:10;padding:18px;overflow:auto}
+.player-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+.close{background:#292D45;padding:10px 15px}
+.player-box{width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden;margin-top:20px}
+.player-box video,.player-box iframe{width:100%;height:100%;border:0;background:#000}
+.player-title{font-size:20px;margin-top:20px}
+.player-note{font-size:13px;color:#A5A6BB;line-height:1.5}
 nav{position:fixed;bottom:0;left:0;right:0;background:#111321;border-top:1px solid #292D45;display:flex;justify-content:space-around;padding:14px 5px}
 nav span{font-size:11px;color:#A5A6BB;text-align:center}
 nav b{display:block;font-size:19px;margin-bottom:4px}
@@ -54,9 +62,19 @@ nav b{display:block;font-size:19px;margin-bottom:4px}
 <h3>＋ Добавить фильм</h3>
 <input id="name" placeholder="Название фильма">
 <input id="poster" placeholder="Ссылка на постер (необязательно)">
-<input id="url" placeholder="Ссылка на просмотр">
+<input id="url" placeholder="Ссылка на видео или YouTube">
 <button onclick="addMovie()">ДОБАВИТЬ ФИЛЬМ</button>
 </section>
+
+<div class="player-modal" id="playerModal">
+ <div class="player-top">
+  <div class="logo">G4<span>films</span></div>
+  <button class="close" onclick="closePlayer()">✕ ЗАКРЫТЬ</button>
+ </div>
+ <div class="player-title" id="playerTitle"></div>
+ <div class="player-box" id="playerBox"></div>
+ <p class="player-note" id="playerNote"></p>
+</div>
 
 <nav>
 <span><b>⌂</b>Главная</span>
@@ -79,22 +97,22 @@ function saveMovies(data){
 localStorage.setItem("g4movies",JSON.stringify(data));
 }
 
-function render(){
-const query=document.getElementById("search").value.toLowerCase();
-const list=getMovies().filter(m=>m.name.toLowerCase().includes(query));
-document.getElementById("movies").innerHTML=list.map((m,i)=>`
-<div class="movie">
-<div class="poster" style="${m.poster?'background-image:url('+JSON.stringify(m.poster)+');background-size:cover;background-position:center':''}">${m.poster?'':'🎬'}</div>
-<div class="movie-info">
-<h3>${escapeHTML(m.name)}</h3>
-<p>${escapeHTML(m.description||'Смотри вместе с друзьями')}</p>
-<button onclick="watchMovie(${i})">▶ СМОТРЕТЬ</button>
-</div>
-</div>`).join('');
-}
-
 function escapeHTML(s){
 return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function render(){
+const query=document.getElementById("search").value.toLowerCase();
+const list=getMovies().map((m,index)=>({...m,index})).filter(m=>m.name.toLowerCase().includes(query));
+document.getElementById("movies").innerHTML=list.map(m=>`
+<div class="movie">
+ <div class="poster">${m.poster?`<img src="${escapeHTML(m.poster)}" alt="">`:"🎬"}</div>
+ <div class="movie-info">
+  <h3>${escapeHTML(m.name)}</h3>
+  <p>${escapeHTML(m.description||"Смотри вместе с друзьями")}</p>
+  <button onclick="watchMovie(${m.index})">▶ СМОТРЕТЬ</button>
+ </div>
+</div>`).join('');
 }
 
 function addMovie(){
@@ -115,13 +133,56 @@ alert("Фильм добавлен!");
 }
 
 function watchMovie(index){
-const list=getMovies().filter(m=>m.name.toLowerCase().includes(document.getElementById("search").value.toLowerCase()));
-const url=list[index]?.url;
-if(url)window.open(url,"_blank");
+const movie=getMovies()[index];
+if(!movie)return;
+
+document.getElementById("playerTitle").textContent=movie.name;
+document.getElementById("playerModal").style.display="block";
+
+const box=document.getElementById("playerBox");
+const note=document.getElementById("playerNote");
+box.innerHTML="";
+note.textContent="";
+
+let videoId="";
+try{
+const u=new URL(movie.url);
+if(u.hostname==="youtu.be")videoId=u.pathname.slice(1);
+if(u.hostname.includes("youtube.com")){
+if(u.pathname==="/watch")videoId=u.searchParams.get("v")||"";
+if(u.pathname.startsWith("/embed/"))videoId=u.pathname.split("/")[2]||"";
+}
+}catch(e){}
+
+if(videoId){
+const frame=document.createElement("iframe");
+frame.src="https://www.youtube-nocookie.com/embed/"+encodeURIComponent(videoId)+"?autoplay=1";
+frame.allow="autoplay; encrypted-media; picture-in-picture; fullscreen";
+frame.allowFullscreen=true;
+box.appendChild(frame);
+note.textContent="YouTube-плеер. Некоторые видео запрещают воспроизведение на сторонних сайтах.";
+}else if(/\.(mp4|webm|ogg)(\?.*)?$/i.test(movie.url)){
+const video=document.createElement("video");
+video.src=movie.url;
+video.controls=true;
+video.autoplay=true;
+video.playsInline=true;
+box.appendChild(video);
+note.textContent="Встроенный видеоплеер G4films.";
+}else{
+note.textContent="Эта ссылка не является прямой ссылкой на видео. Для встроенного просмотра используй MP4 или поддерживаемую ссылку YouTube.";
+}
+}
+
+function closePlayer(){
+const box=document.getElementById("playerBox");
+box.innerHTML="";
+document.getElementById("playerModal").style.display="none";
 }
 
 render();
 </script>
 </body>
 </html>
+
 
