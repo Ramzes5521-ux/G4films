@@ -1,0 +1,121 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#090B16">
+<title>G4films — Watch Party</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#090B16;color:white;
+ font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;
+ padding:22px 18px 90px;
+}
+header{display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:29px;font-weight:900;letter-spacing:-1px}
+.logo span{color:#A78BFA}
+.status{background:#211A3A;color:#BDA7FF;padding:8px 11px;
+ border-radius:20px;font-size:10px;font-weight:bold}
+.hero{
+ margin-top:27px;padding:24px 20px;border-radius:22px;
+ background:linear-gradient(145deg,#292052,#15162C 65%,#101322);
+ border:1px solid #39305E;
+}
+.eyebrow{color:#BDA7FF;font-size:11px;font-weight:bold;letter-spacing:2px}
+h1{font-size:32px;line-height:1.15;margin:15px 0 10px}
+.sub{color:#A5A6BB;font-size:14px;line-height:1.5}
+button{
+ border:0;border-radius:13px;padding:15px;
+ background:linear-gradient(100deg,#8757F5,#6339D4);
+ color:white;font-size:14px;font-weight:bold;width:100%;
+ margin-top:19px;
+}
+.section{margin-top:30px}
+.section h2{font-size:19px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{
+ background:#171A2B;border:1px solid #292D45;
+ border-radius:17px;padding:17px;min-height:120px;
+}
+.tile .emoji{font-size:27px}
+.tile h3{margin:12px 0 5px;font-size:15px}
+.tile p{margin:0;color:#9699B1;font-size:12px}
+.panel{
+ margin-top:25px;padding:17px;background:#171A2B;
+ border-radius:17px;border:1px solid #292D45;
+}
+.panel p{color:#A5A6BB;font-size:13px}
+nav{
+ position:fixed;bottom:0;left:0;right:0;
+ background:#111321;border-top:1px solid #292D45;
+ display:flex;justify-content:space-around;padding:14px 5px;
+}
+nav span{font-size:11px;color:#A5A6BB;text-align:center}
+nav b{display:block;font-size:19px;margin-bottom:4px}
+</style>
+</head>
+<body>
+<header>
+ <div class="logo">G4<span>films</span></div>
+ <div class="status">● ONLINE</div>
+</header>
+
+<section class="hero">
+ <div class="eyebrow">YOUR MOVIE PARTY</div>
+ <h1>Твой кинотеатр.<br>Твои правила.</h1>
+ <div class="sub">Смотри фильмы, общайся и проводи время с друзьями.</div>
+ <button onclick="createRoom()">＋ СОЗДАТЬ КОМНАТУ</button>
+</section>
+
+<section class="section">
+ <h2>Исследуй G4films</h2>
+ <div class="grid">
+  <div class="tile" onclick="showMessage('Каталог скоро появится')">
+   <div class="emoji">🎬</div>
+   <h3>Фильмы</h3>
+   <p>Каталог и просмотр</p>
+  </div>
+  <div class="tile" onclick="showMessage('Раздел комнат скоро появится')">
+   <div class="emoji">👥</div>
+   <h3>Комнаты</h3>
+   <p>Смотри вместе</p>
+  </div>
+  <div class="tile" onclick="showMessage('Чат скоро появится')">
+   <div class="emoji">💬</div>
+   <h3>Общение</h3>
+   <p>Чат и реакции</p>
+  </div>
+  <div class="tile" onclick="showMessage('Голосовой раздел скоро появится')">
+   <div class="emoji">🎙️</div>
+   <h3>Голос</h3>
+   <p>Общайся с друзьями</p>
+  </div>
+ </div>
+</section>
+
+<section class="panel">
+ <div class="eyebrow">G4films COMMUNITY</div>
+ <h3>Собери свою компанию</h3>
+ <p>Создай комнату и пригласи друзей на совместный просмотр.</p>
+</section>
+
+<nav>
+ <span><b>⌂</b>Главная</span>
+ <span><b>🎬</b>Фильмы</span>
+ <span><b>👥</b>Комнаты</span>
+ <span><b>☻</b>Профиль</span>
+</nav>
+
+<script>
+function showMessage(message){
+ alert(message);
+}
+function createRoom(){
+ const username = "G4filmsBot";
+ window.location.href = "https://t.me/" + username + "?start=miniapp";
+}
+</script>
+</body>
+</html>
