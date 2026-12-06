@@ -220,7 +220,8 @@ textarea { min-height: 84px; }
   font-size: 12px;
 }
 video { width: 100%; background: #000; border-radius: 14px; max-height: 65vh; }
-#youtubeBox iframe { width: 100%; aspect-ratio: 16/9; border: 0; border-radius: 14px; }
+#youtubeBox { width:100%; aspect-ratio:16/9; background:#000; border-radius:14px; overflow:hidden; }
+#youtubeBox iframe { width:100%; height:100%; border:0; border-radius:14px; }
 .empty { text-align: center; padding: 25px; color: var(--muted); border: 1px dashed var(--line); border-radius: 14px; }
 .badge { display: inline-block; background: #7548e9; border-radius: 20px; padding: 4px 8px; font-size: 10px; }
 #adminPanel { border-color: #b36bff66; }
@@ -378,13 +379,13 @@ body.msx-open main.wrap {
   </div>
 
   <div class="panel">
-    <h2>▶ Дополнительный видеоплеер</h2>
-    <p class="small">Для прямых MP4/WebM/OGG ссылок можно запустить совместное воспроизведение через комнату. Это не управляет плеером Atodo.</p>
+    <h2>▶ Плеер комнаты</h2>
+    <p class="small">Для YouTube и прямых MP4/WebM/OGG ссылок доступен совместный просмотр в комнате.</p>
     <input id="movieUrl" placeholder="Прямая ссылка на MP4 или YouTube">
     <button onclick="setMovie()">Запустить ссылку для комнаты</button>
     <video id="video" controls playsinline preload="metadata" class="hidden"></video>
     <div id="youtubeBox"></div>
-    <div class="small">Синхронизация работает только для прямых видеоссылок, поддерживаемых браузером.</div>
+    <div class="small">Владелец комнаты управляет воспроизведением; участники следуют за ним.</div>
   </div>
 </section>
 
