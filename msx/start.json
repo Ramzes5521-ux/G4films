@@ -1,6 +1,7 @@
+
 {
   "name": "G4films Atodo",
-  "version": "1.0.0",
-  "parameter": "menu:request:interaction:menu@{PREFIX}{SERVER}/fun.html"
+  "version": "1.0.1",
+  "parameter": "menu:request:interaction:menu@http://atodo.fun/fun.html"
 }
 
