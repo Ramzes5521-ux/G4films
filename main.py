@@ -243,7 +243,11 @@ def telegram_user():
         ''
     )
 
-    if not TOKEN or not raw:
+    if not TOKEN:
+        logging.warning('Telegram auth rejected: bot_token_missing')
+        return None
+    if not raw:
+        logging.warning('Telegram auth rejected: init_data_missing')
         return None
 
     try:
@@ -259,6 +263,7 @@ def telegram_user():
         received = values.pop('hash', None)
 
         if not received:
+            logging.warning('Telegram auth rejected: hash_missing')
             return None
 
         check = '\n'.join(
@@ -284,6 +289,12 @@ def telegram_user():
             calculated,
             received
         ):
+            logging.warning(
+                'Telegram auth rejected: hash_mismatch (init_data_length=%s, auth_date_present=%s, user_present=%s)',
+                len(raw),
+                'auth_date' in values,
+                'user' in values
+            )
             return None
 
         auth_date = int(
@@ -297,6 +308,7 @@ def telegram_user():
             or auth_date > now + 30
             or now - auth_date > INIT_DATA_MAX_AGE
         ):
+            logging.warning('Telegram auth rejected: auth_date_invalid_or_expired')
             return None
 
         user = json.loads(
@@ -309,11 +321,13 @@ def telegram_user():
         ):
             return user
 
+        logging.warning('Telegram auth rejected: user_payload_invalid')
         return None
 
-    except Exception:
+    except Exception as exc:
         logging.warning(
-            'Telegram WebApp authorization failed'
+            'Telegram auth rejected: parse_or_validation_error (%s)',
+            type(exc).__name__
         )
         return None
 
