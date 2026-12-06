@@ -1,2 +1,4 @@
+
 python-telegram-bot==21.10
 Flask>=3.0,<4.0
+Flask-Cors>=4.0,<6.0
