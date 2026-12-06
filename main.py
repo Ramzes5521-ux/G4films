@@ -20,6 +20,8 @@ BOT_USERNAME = "G4filmsBot"
 rooms = {}
 user_rooms = {}
 
+REACTIONS = ["❤️", "😂", "🔥", "😮"]
+
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
@@ -33,8 +35,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
             await update.message.reply_text(
                 "🍿 Ты присоединился к комнате G4films!\n"
-                f"Код комнаты: {code}\n"
-                "💬 Теперь можно общаться в общем чате."
+                "💬 Можешь общаться и отправлять реакции."
             )
 
             if rooms[code]["movie"]:
@@ -43,15 +44,13 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 )
             return
 
-        await update.message.reply_text(
-            "Комната не найдена или уже закрыта."
-        )
+        await update.message.reply_text("Комната не найдена или уже закрыта.")
         return
 
     await update.message.reply_text(
         "🎬 Добро пожаловать в G4films!\n\n"
         "/room — создать комнату\n"
-        "/chat — информация о чате\n"
+        "/chat — общий чат\n"
         "/help — помощь"
     )
 
@@ -74,7 +73,8 @@ async def room(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "🍿 Комната G4films создана!\n\n"
         f"🔑 Код: {code}\n"
         f"🔗 Приглашение: {link}\n\n"
-        "Отправь ссылку на фильм или сообщение для общего чата."
+        "Отправь ссылку на фильм или сообщение для общего чата.\n"
+        "Реакции: ❤️ 😂 🔥 😮"
     )
 
 
@@ -89,25 +89,40 @@ async def movie_link(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     message = update.message
-    movie_url = message.text.strip()
+    content = message.text.strip()
 
-    if movie_url.startswith(("https://", "http://")):
-        rooms[code]["movie"] = movie_url
+    if content.startswith(("https://", "http://")):
+        rooms[code]["movie"] = content
 
         for member_id in rooms[code]["users"]:
             if member_id != user.id:
                 try:
                     await context.bot.send_message(
                         chat_id=member_id,
-                        text=f"🎬 Новый фильм в комнате G4films:\n{movie_url}"
+                        text=f"🎬 Новый фильм в комнате G4films:\n{content}"
                     )
                 except Exception:
                     logging.exception("Ошибка отправки фильма")
 
         await update.message.reply_text(
             "✅ Ссылка на фильм сохранена в комнате!\n\n"
-            f"🎬 {movie_url}\n\n"
-            "Отправь её друзьям через приглашение в комнату."
+            f"🎬 {content}"
+        )
+        return
+
+    if content in REACTIONS:
+        for member_id in rooms[code]["users"]:
+            if member_id != user.id:
+                try:
+                    await context.bot.send_message(
+                        chat_id=member_id,
+                        text=f"{user.first_name} поставил реакцию {content}"
+                    )
+                except Exception:
+                    logging.exception("Ошибка отправки реакции")
+
+        await update.message.reply_text(
+            f"✅ Реакция {content} отправлена участникам."
         )
         return
 
@@ -116,7 +131,7 @@ async def movie_link(update: Update, context: ContextTypes.DEFAULT_TYPE):
             try:
                 await context.bot.send_message(
                     chat_id=member_id,
-                    text=f"💬 {user.first_name}:\n{message.text}"
+                    text=f"💬 {user.first_name}:\n{content}"
                 )
             except Exception:
                 logging.exception("Ошибка отправки сообщения")
@@ -126,8 +141,9 @@ async def movie_link(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def chat_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
-        "💬 Общий чат G4films активен!\n"
-        "Просто отправляй сообщения боту, и они будут передаваться участникам твоей комнаты."
+        "💬 Общий чат G4films активен!\n\n"
+        "Отправляй сообщения или реакции:\n"
+        "❤️ 😂 🔥 😮"
     )
 
 
@@ -136,9 +152,9 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "🍿 G4films\n\n"
         "/start — запуск\n"
         "/room — создать комнату\n"
-        "/chat — информация о чате\n"
+        "/chat — общий чат\n"
         "/help — помощь\n\n"
-        "Отправляй ссылки на фильмы и обычные сообщения."
+        "Отправляй ссылки, сообщения и реакции."
     )
 
 
@@ -161,3 +177,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
