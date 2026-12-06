@@ -846,6 +846,7 @@ def room_info(code):
 
         return jsonify({
             'code': code,
+            'owner': room['owner'],
             'name': room['name'],
             'movie': room['movie'],
             'playing': room['playing'],
@@ -923,6 +924,10 @@ def set_movie(code):
         if not member(db, code, user['id']):
             return fail('Нет доступа', 403)
 
+        room_owner = db.execute('SELECT owner FROM rooms WHERE code=?', (code,)).fetchone()
+        if not room_owner or room_owner['owner'] != user['id']:
+            return fail('Только создатель комнаты может менять фильм', 403)
+
         db.execute(
             '''
             UPDATE rooms
@@ -986,6 +991,10 @@ def playback(code):
     with db_conn() as db:
         if not member(db, code, user['id']):
             return fail('Нет доступа', 403)
+
+        room_owner = db.execute('SELECT owner FROM rooms WHERE code=?', (code,)).fetchone()
+        if not room_owner or room_owner['owner'] != user['id']:
+            return fail('Управлять просмотром может только создатель комнаты', 403)
 
         db.execute(
             '''
