@@ -3,119 +3,125 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#090B16">
-<title>G4films — Watch Party</title>
+<title>G4films</title>
 <style>
 *{box-sizing:border-box}
-body{
- margin:0;background:#090B16;color:white;
- font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;
- padding:22px 18px 90px;
-}
+body{margin:0;background:#090B16;color:white;font-family:Arial,sans-serif;padding:20px 16px 90px}
 header{display:flex;justify-content:space-between;align-items:center}
-.logo{font-size:29px;font-weight:900;letter-spacing:-1px}
-.logo span{color:#A78BFA}
-.status{background:#211A3A;color:#BDA7FF;padding:8px 11px;
- border-radius:20px;font-size:10px;font-weight:bold}
-.hero{
- margin-top:27px;padding:24px 20px;border-radius:22px;
- background:linear-gradient(145deg,#292052,#15162C 65%,#101322);
- border:1px solid #39305E;
-}
-.eyebrow{color:#BDA7FF;font-size:11px;font-weight:bold;letter-spacing:2px}
-h1{font-size:32px;line-height:1.15;margin:15px 0 10px}
-.sub{color:#A5A6BB;font-size:14px;line-height:1.5}
-button{
- border:0;border-radius:13px;padding:15px;
- background:linear-gradient(100deg,#8757F5,#6339D4);
- color:white;font-size:14px;font-weight:bold;width:100%;
- margin-top:19px;
-}
-.section{margin-top:30px}
-.section h2{font-size:19px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.tile{
- background:#171A2B;border:1px solid #292D45;
- border-radius:17px;padding:17px;min-height:120px;
-}
-.tile .emoji{font-size:27px}
-.tile h3{margin:12px 0 5px;font-size:15px}
-.tile p{margin:0;color:#9699B1;font-size:12px}
-.panel{
- margin-top:25px;padding:17px;background:#171A2B;
- border-radius:17px;border:1px solid #292D45;
-}
-.panel p{color:#A5A6BB;font-size:13px}
-nav{
- position:fixed;bottom:0;left:0;right:0;
- background:#111321;border-top:1px solid #292D45;
- display:flex;justify-content:space-around;padding:14px 5px;
-}
+.logo{font-size:28px;font-weight:900}.logo span{color:#A78BFA}
+.status{color:#BDA7FF;background:#211A3A;padding:8px 12px;border-radius:20px;font-size:11px}
+.hero{margin-top:24px;padding:22px;border-radius:20px;background:linear-gradient(145deg,#292052,#15162C)}
+.hero h1{font-size:29px;margin:12px 0}
+.hero p{color:#B4B3C9;font-size:14px}
+button{border:0;border-radius:12px;padding:13px;background:#794CE8;color:white;font-weight:bold}
+.search{width:100%;margin-top:22px;padding:15px;background:#171A2B;border:1px solid #292D45;border-radius:12px;color:white;font-size:15px}
+h2{font-size:20px;margin-top:27px}
+.movies{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.movie{background:#171A2B;border:1px solid #292D45;border-radius:15px;overflow:hidden}
+.poster{height:190px;background:linear-gradient(145deg,#38265F,#171A2B);display:flex;align-items:center;justify-content:center;font-size:48px}
+.movie-info{padding:12px}
+.movie h3{font-size:15px;margin:0 0 7px}
+.movie p{font-size:12px;color:#A5A6BB;min-height:30px}
+.movie button{width:100%;margin-top:5px}
+.add{margin-top:25px;padding:17px;background:#171A2B;border-radius:16px}
+.add input{width:100%;padding:12px;margin:6px 0;background:#090B16;border:1px solid #39305E;border-radius:9px;color:white}
+.add button{width:100%;margin-top:8px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#111321;border-top:1px solid #292D45;display:flex;justify-content:space-around;padding:14px 5px}
 nav span{font-size:11px;color:#A5A6BB;text-align:center}
 nav b{display:block;font-size:19px;margin-bottom:4px}
 </style>
 </head>
 <body>
 <header>
- <div class="logo">G4<span>films</span></div>
- <div class="status">● ONLINE</div>
+<div class="logo">G4<span>films</span></div>
+<div class="status">● ONLINE</div>
 </header>
 
 <section class="hero">
- <div class="eyebrow">YOUR MOVIE PARTY</div>
- <h1>Твой кинотеатр.<br>Твои правила.</h1>
- <div class="sub">Смотри фильмы, общайся и проводи время с друзьями.</div>
- <button onclick="createRoom()">＋ СОЗДАТЬ КОМНАТУ</button>
+<div style="color:#BDA7FF;font-size:11px;letter-spacing:2px">YOUR MOVIE PARTY</div>
+<h1>Твой кинотеатр.<br>Твои правила.</h1>
+<p>Выбирай фильм и смотри вместе с друзьями.</p>
 </section>
 
-<section class="section">
- <h2>Исследуй G4films</h2>
- <div class="grid">
-  <div class="tile" onclick="showMessage('Каталог скоро появится')">
-   <div class="emoji">🎬</div>
-   <h3>Фильмы</h3>
-   <p>Каталог и просмотр</p>
-  </div>
-  <div class="tile" onclick="showMessage('Раздел комнат скоро появится')">
-   <div class="emoji">👥</div>
-   <h3>Комнаты</h3>
-   <p>Смотри вместе</p>
-  </div>
-  <div class="tile" onclick="showMessage('Чат скоро появится')">
-   <div class="emoji">💬</div>
-   <h3>Общение</h3>
-   <p>Чат и реакции</p>
-  </div>
-  <div class="tile" onclick="showMessage('Голосовой раздел скоро появится')">
-   <div class="emoji">🎙️</div>
-   <h3>Голос</h3>
-   <p>Общайся с друзьями</p>
-  </div>
- </div>
-</section>
+<input class="search" id="search" placeholder="🔎 Найти фильм..." oninput="render()">
 
-<section class="panel">
- <div class="eyebrow">G4films COMMUNITY</div>
- <h3>Собери свою компанию</h3>
- <p>Создай комнату и пригласи друзей на совместный просмотр.</p>
+<h2>🎬 Каталог фильмов</h2>
+<div class="movies" id="movies"></div>
+
+<section class="add">
+<h3>＋ Добавить фильм</h3>
+<input id="name" placeholder="Название фильма">
+<input id="poster" placeholder="Ссылка на постер (необязательно)">
+<input id="url" placeholder="Ссылка на просмотр">
+<button onclick="addMovie()">ДОБАВИТЬ ФИЛЬМ</button>
 </section>
 
 <nav>
- <span><b>⌂</b>Главная</span>
- <span><b>🎬</b>Фильмы</span>
- <span><b>👥</b>Комнаты</span>
- <span><b>☻</b>Профиль</span>
+<span><b>⌂</b>Главная</span>
+<span><b>🎬</b>Фильмы</span>
+<span><b>👥</b>Комнаты</span>
+<span><b>☻</b>Профиль</span>
 </nav>
 
 <script>
-function showMessage(message){
- alert(message);
+const defaultMovies=[
+{name:"Пример фильма",description:"Добавь свою ссылку для просмотра",poster:"",url:""}
+];
+
+function getMovies(){
+try{return JSON.parse(localStorage.getItem("g4movies"))||defaultMovies}
+catch(e){return defaultMovies}
 }
-function createRoom(){
- const username = "G4filmsBot";
- window.location.href = "https://t.me/" + username + "?start=miniapp";
+
+function saveMovies(data){
+localStorage.setItem("g4movies",JSON.stringify(data));
 }
+
+function render(){
+const query=document.getElementById("search").value.toLowerCase();
+const list=getMovies().filter(m=>m.name.toLowerCase().includes(query));
+document.getElementById("movies").innerHTML=list.map((m,i)=>`
+<div class="movie">
+<div class="poster" style="${m.poster?'background-image:url('+JSON.stringify(m.poster)+');background-size:cover;background-position:center':''}">${m.poster?'':'🎬'}</div>
+<div class="movie-info">
+<h3>${escapeHTML(m.name)}</h3>
+<p>${escapeHTML(m.description||'Смотри вместе с друзьями')}</p>
+<button onclick="watchMovie(${i})">▶ СМОТРЕТЬ</button>
+</div>
+</div>`).join('');
+}
+
+function escapeHTML(s){
+return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function addMovie(){
+const name=document.getElementById("name").value.trim();
+const poster=document.getElementById("poster").value.trim();
+const url=document.getElementById("url").value.trim();
+if(!name||!url){alert("Введи название и ссылку на фильм");return}
+if(!/^https:\/\//i.test(url)){alert("Ссылка должна начинаться с https://");return}
+if(poster&&!/^https:\/\//i.test(poster)){alert("Ссылка на постер должна начинаться с https://");return}
+const data=getMovies();
+data.push({name,poster,url,description:"Смотри вместе с друзьями"});
+saveMovies(data);
+document.getElementById("name").value="";
+document.getElementById("poster").value="";
+document.getElementById("url").value="";
+render();
+alert("Фильм добавлен!");
+}
+
+function watchMovie(index){
+const list=getMovies().filter(m=>m.name.toLowerCase().includes(document.getElementById("search").value.toLowerCase()));
+const url=list[index]?.url;
+if(url)window.open(url,"_blank");
+}
+
+render();
 </script>
 </body>
 </html>
+
