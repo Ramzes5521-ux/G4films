@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090817">
+<title>G4films — проверка синхронизации RUTUBE</title>
+<style>
+:root{color-scheme:dark;--bg:#090817;--panel:#15132b;--line:rgba(185,151,255,.2);--purple:#8755f5;--text:#f7f3ff;--muted:#aaa3c2}
+*{box-sizing:border-box}body{margin:0;padding:18px 14px 36px;background:radial-gradient(ellipse at 10% 0%,#38206a 0,transparent 35%),var(--bg);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:760px;margin:auto}h1{font-size:22px;margin:6px 0 8px}.muted{color:var(--muted);font-size:13px;line-height:1.5}
+.panel{padding:15px;margin:14px 0;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+input,button{font:inherit;border-radius:11px;padding:12px;border:1px solid var(--line)}
+input{width:100%;margin:7px 0;background:#0d0b1c;color:white}
+button{background:linear-gradient(120deg,var(--purple),#b34ee8);color:white;font-weight:700;margin:4px 0}
+.player{aspect-ratio:16/9;background:#000;border-radius:13px;overflow:hidden}.player iframe{width:100%;height:100%;border:0}
+.state{padding:10px;border-radius:10px;background:#0d0b1c;color:#d7baff;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+#log{height:210px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:11px ui-monospace,monospace;color:#d9ccff;background:#0b0918;padding:10px;border-radius:10px}
+</style>
+</head>
+<body>
+<main>
+<h1>G4films — проверка управления RUTUBE</h1>
+<p class="muted">На этой странице нет отдельных кнопок Play/Pause и перемотки. Используй обычные элементы управления самого видеоплеера. Проверяем, сообщает ли RUTUBE приложению о действиях пользователя — это необходимо для синхронизации комнаты.</p>
+<section class="panel">
+<label for="videoUrl">Публичная ссылка на видео RUTUBE</label>
+<input id="videoUrl" placeholder="https://rutube.ru/video/…/">
+<button id="load">Открыть видео</button>
+<div class="state" id="state">Ожидаем загрузку видео</div>
+<div class="player" id="player" style="margin-top:12px"></div>
+</section>
+<section class="panel">
+<strong>Полученные события</strong>
+<p class="muted">Нужны события готовности, Play/Pause, текущего времени и рекламных вставок.</p>
+<div id="log">Пока событий нет.</div>
+</section>
+<p class="muted">Проверка не меняет основное приложение и не отправляет команды плееру. Доступность видео и разрешение на встраивание определяются RUTUBE и правообладателем.</p>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+let frame=null,lastTimeLog=0,adActive=false;
+function log(message){
+  const el=$('log');
+  const line=new Date().toLocaleTimeString()+'  '+message;
+  if(el.textContent==='Пока событий нет.')el.textContent='';
+  el.textContent=line+'\\n'+el.textContent;
+}
+function videoId(value){
+  try{
+    const u=new URL(value.trim());
+    if(!['rutube.ru','www.rutube.ru','rutube.com','www.rutube.com'].includes(u.hostname))return null;
+    const m=u.pathname.match(/\\/(?:video|play\\/embed)\\/([a-f0-9-]{20,40})/i);
+    return m?m[1]:null;
+  }catch(e){return null;}
+}
+function load(){
+  const id=videoId($('videoUrl').value);
+  if(!id){$('state').textContent='Не распознана ссылка. Вставь обычную ссылку на видео RUTUBE.';return;}
+  frame=null;adActive=false;lastTimeLog=0;$('player').innerHTML='';$('log').textContent='Ожидаем события от плеера…';
+  frame=document.createElement('iframe');
+  frame.title='RUTUBE video player';
+  frame.allow='autoplay; clipboard-write; fullscreen; picture-in-picture';
+  frame.allowFullscreen=true;
+  frame.src='https://rutube.ru/play/embed/'+id+'?skinColor=8755f5';
+  frame.addEventListener('load',()=>log('iframe загружен'));
+  $('player').appendChild(frame);
+  $('state').textContent='Видео загружается. После загрузки нажми Play в самом плеере.';
+  log('Запрошено видео '+id);
+}
+$('load').addEventListener('click',load);
+window.addEventListener('message',event=>{
+  if(!frame||event.source!==frame.contentWindow)return;
+  let host='';
+  try{host=new URL(event.origin).hostname.toLowerCase();}catch(e){return;}
+  if(host!=='rutube.ru'&&!host.endsWith('.rutube.ru'))return;
+  let msg=event.data;
+  if(typeof msg==='string'){try{msg=JSON.parse(msg)}catch(e){return;}}
+  if(!msg||typeof msg!=='object'||typeof msg.type!=='string')return;
+  const d=msg.data&&typeof msg.data==='object'?msg.data:{};
+  if(msg.type==='player:ready')$('state').textContent='Плеер готов. Используй его стандартные кнопки.';
+  if(msg.type==='player:changeState'){
+    $('state').textContent='Состояние: '+String(d.state||'неизвестно')+(adActive?' · идёт реклама':'');
+    log(msg.type+' · '+String(d.state||''));
+    return;
+  }
+  if(msg.type==='player:currentTime'){
+    const t=Number(d.time);
+    if(Number.isFinite(t)){
+      $('state').textContent='Позиция фильма: '+Math.floor(t)+' сек.'+(adActive?' · идёт реклама':'');
+      if(Date.now()-lastTimeLog>3000){log(msg.type+' · '+t.toFixed(1)+' сек.');lastTimeLog=Date.now();}
+    }
+    return;
+  }
+  if(msg.type==='player:rollState'){
+    adActive=String(d.state||'').toLowerCase()==='play';
+    $('state').textContent=adActive?'Идёт рекламная вставка':'Рекламная вставка завершена или не активна';
+  }
+  if(msg.type==='player:adStart'){adActive=true;$('state').textContent='Идёт реклама';}
+  if(msg.type==='player:adEnd'){adActive=false;$('state').textContent='Реклама завершена';}
+  if(msg.type==='player:error')$('state').textContent='Ошибка плеера: '+String(d.text||d.code||'неизвестная ошибка');
+  log(msg.type+' '+JSON.stringify(d));
+});
+</script>
+</body>
+</html>
