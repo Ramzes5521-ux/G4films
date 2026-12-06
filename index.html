@@ -220,7 +220,8 @@ textarea { min-height: 84px; }
   font-size: 12px;
 }
 video { width: 100%; background: #000; border-radius: 14px; max-height: 65vh; }
-#youtubeBox iframe { width: 100%; aspect-ratio: 16/9; border: 0; border-radius: 14px; }
+#youtubeBox { width:100%; aspect-ratio:16/9; background:#000; border-radius:14px; overflow:hidden; }
+#youtubeBox iframe { width:100%; height:100%; border:0; border-radius:14px; }
 .empty { text-align: center; padding: 25px; color: var(--muted); border: 1px dashed var(--line); border-radius: 14px; }
 .badge { display: inline-block; background: #7548e9; border-radius: 20px; padding: 4px 8px; font-size: 10px; }
 #adminPanel { border-color: #b36bff66; }
@@ -378,13 +379,13 @@ body.msx-open main.wrap {
   </div>
 
   <div class="panel">
-    <h2>▶ Дополнительный видеоплеер</h2>
-    <p class="small">Для прямых MP4/WebM/OGG ссылок можно запустить совместное воспроизведение через комнату. Это не управляет плеером Atodo.</p>
+    <h2>▶ Плеер комнаты</h2>
+    <p class="small">Для YouTube и прямых MP4/WebM/OGG ссылок доступен совместный просмотр в комнате.</p>
     <input id="movieUrl" placeholder="Прямая ссылка на MP4 или YouTube">
     <button onclick="setMovie()">Запустить ссылку для комнаты</button>
     <video id="video" controls playsinline preload="metadata" class="hidden"></video>
     <div id="youtubeBox"></div>
-    <div class="small">Синхронизация работает только для прямых видеоссылок, поддерживаемых браузером.</div>
+    <div class="small">Владелец комнаты управляет воспроизведением; участники следуют за ним.</div>
   </div>
 </section>
 
@@ -462,6 +463,12 @@ let eventCursor = 0;
 let pollTimer = null;
 let currentMovie = '';
 let videoSync = false;
+let roomOwnerId = null;
+let ytPlayer = null;
+let ytApiLoading = false;
+let pendingYoutubeId = null;
+let pendingPlayback = null;
+let ytLastSample = null;
 let editingFilmId = null;
 let searchTimer = null;
 let movies = [];
@@ -864,6 +871,7 @@ async function refreshRoom() {
   try {
     const d = await api('/api/rooms/'+encodeURIComponent(currentRoom));
 
+    roomOwnerId = Number(d.owner) || null;
     $('roomInfo').textContent = d.name+' · Код '+d.code;
     $('roomBadge').textContent = d.name;
     $('members').innerHTML = '';
@@ -931,9 +939,12 @@ async function leaveRoom() {
 function ytId(url) {
   try {
     const u = new URL(url);
-    if(u.hostname === 'youtu.be') return u.pathname.slice(1).split('/')[0];
-    if(u.hostname.includes('youtube.com')) {
-      return u.searchParams.get('v') || u.pathname.split('/').filter(Boolean).pop();
+    const host = u.hostname.toLowerCase();
+    if(host === 'youtu.be') return u.pathname.split('/').filter(Boolean)[0] || null;
+    if(['youtube.com','www.youtube.com','m.youtube.com','youtube-nocookie.com','www.youtube-nocookie.com'].includes(host)) {
+      if(u.pathname === '/watch') return u.searchParams.get('v');
+      const parts = u.pathname.split('/').filter(Boolean);
+      if(['embed','shorts','live'].includes(parts[0])) return parts[1] || null;
     }
   } catch(e) {}
   return null;
@@ -943,16 +954,58 @@ function direct(url) {
   return /\.(mp4|webm|ogg)(\?.*)?(#.*)?$/i.test(url);
 }
 
+function ensureYoutubeAPI() {
+  if(window.YT?.Player) { mountYoutubePlayer(); return; }
+  if(ytApiLoading) return;
+  ytApiLoading = true;
+  window.onYouTubeIframeAPIReady = () => {
+    ytApiLoading = false;
+    mountYoutubePlayer();
+  };
+  const script = document.createElement('script');
+  script.src = 'https://www.youtube.com/iframe_api';
+  document.head.appendChild(script);
+}
+
+function mountYoutubePlayer() {
+  if(!pendingYoutubeId || !window.YT?.Player) return;
+  const id = pendingYoutubeId;
+  pendingYoutubeId = null;
+  if(ytPlayer) { try { ytPlayer.destroy(); } catch(e) {} ytPlayer = null; }
+  $('youtubeBox').innerHTML = '<div id="youtubePlayer"></div>';
+  ytPlayer = new YT.Player('youtubePlayer', {
+    width:'100%',
+    height:'100%',
+    videoId:id,
+    playerVars:{playsinline:1,rel:0,enablejsapi:1,origin:location.origin},
+    events:{
+      onReady:()=>{
+        ytLastSample = {time:ytPlayer.getCurrentTime()||0,stamp:Date.now()};
+        if(pendingPlayback) {
+          const state=pendingPlayback; pendingPlayback=null; applyPlayback(state);
+        }
+      },
+      onStateChange:event=>{
+        if(videoSync || !currentRoom || Number(me?.id)!==roomOwnerId) return;
+        if([YT.PlayerState.PLAYING,YT.PlayerState.PAUSED,YT.PlayerState.ENDED].includes(event.data)) sendPlayback();
+      },
+      onError:event=>status('YouTube не смог воспроизвести это видео (ошибка '+event.data+').')
+    }
+  });
+}
+
 function loadMovie(url) {
   if(!url) return;
-
   currentMovie = url;
   const v = $('video');
-
   v.pause();
   v.removeAttribute('src');
   v.load();
+  if(ytPlayer) { try { ytPlayer.destroy(); } catch(e) {} ytPlayer=null; }
   $('youtubeBox').innerHTML = '';
+  pendingYoutubeId = null;
+  pendingPlayback = null;
+  ytLastSample = null;
 
   if(direct(url)) {
     v.src = url;
@@ -962,14 +1015,11 @@ function loadMovie(url) {
   }
 
   const id = ytId(url);
-
   if(id) {
     v.classList.add('hidden');
-    const f = document.createElement('iframe');
-    f.src = 'https://www.youtube-nocookie.com/embed/'+encodeURIComponent(id);
-    f.allow = 'autoplay; encrypted-media; picture-in-picture';
-    f.allowFullscreen = true;
-    $('youtubeBox').appendChild(f);
+    $('youtubeBox').innerHTML = '<div id="youtubePlayer"></div>';
+    pendingYoutubeId = id;
+    ensureYoutubeAPI();
     return;
   }
 
@@ -1037,7 +1087,10 @@ async function pollEvents() {
 
       if(e.type === 'movie' && d.url) {
         $('movieUrl').value = d.url;
-        if(d.url !== currentMovie) loadMovie(d.url);
+        if(d.url !== currentMovie) {
+          loadMovie(d.url);
+          applyPlayback({playing:false,position:0,updated:Date.now()/1000});
+        }
       }
 
       // Автор события берётся из e.user_id, а не из e.data.
@@ -1055,40 +1108,63 @@ async function pollEvents() {
 }
 
 function applyPlayback(d) {
-  if(videoSync || !direct(currentMovie)) return;
-
-  const v = $('video');
-  if(!v.src) return;
-
-  videoSync = true;
-
+  if(videoSync) return;
   let p = Math.max(0,Number(d.position) || 0);
-  if(d.playing && Number.isFinite(Number(d.updated)) && Number(d.updated) > 0) {
+  if(d.playing && Number.isFinite(Number(d.updated)) && Number(d.updated)>0) {
     p += Math.max(0,Date.now()/1000-Number(d.updated));
   }
 
-  if(Math.abs(v.currentTime-p) > 1.5) {
-    try { v.currentTime = p; } catch(e) {}
+  if(direct(currentMovie)) {
+    const v=$('video');
+    if(!v.src) return;
+    videoSync=true;
+    if(Math.abs(v.currentTime-p)>1.5) { try { v.currentTime=p; } catch(e) {} }
+    if(d.playing && v.paused) v.play().catch(()=>{});
+    else if(!d.playing && !v.paused) v.pause();
+    setTimeout(()=>videoSync=false,900);
+    return;
   }
 
-  if(d.playing && v.paused) v.play().catch(()=>{});
-  else if(!d.playing && !v.paused) v.pause();
-
-  setTimeout(()=>videoSync=false,700);
+  if(ytId(currentMovie)) {
+    if(!ytPlayer || typeof ytPlayer.getCurrentTime!=='function' || ytPlayer.getPlayerState()===-1) {
+      pendingPlayback=d; return;
+    }
+    videoSync=true;
+    if(Math.abs((ytPlayer.getCurrentTime()||0)-p)>1.8) ytPlayer.seekTo(p,true);
+    if(d.playing && ytPlayer.getPlayerState()!==YT.PlayerState.PLAYING) ytPlayer.playVideo();
+    else if(!d.playing && ytPlayer.getPlayerState()===YT.PlayerState.PLAYING) ytPlayer.pauseVideo();
+    setTimeout(()=>videoSync=false,1100);
+  }
 }
 
 async function sendPlayback() {
-  if(!currentRoom || videoSync || !direct(currentMovie)) return;
-
-  const v = $('video');
-
+  if(!currentRoom || videoSync || Number(me?.id)!==roomOwnerId) return;
+  let playing=false,position=0;
+  if(direct(currentMovie)) {
+    const v=$('video');
+    playing=!v.paused; position=v.currentTime||0;
+  } else if(ytId(currentMovie) && ytPlayer && typeof ytPlayer.getCurrentTime==='function') {
+    playing=ytPlayer.getPlayerState()===YT.PlayerState.PLAYING;
+    position=ytPlayer.getCurrentTime()||0;
+  } else return;
   try {
-    await api('/api/rooms/'+encodeURIComponent(currentRoom)+'/playback','POST',{
-      playing:!v.paused,
-      position:v.currentTime || 0
-    });
-  } catch(e) {}
+    await api('/api/rooms/'+encodeURIComponent(currentRoom)+'/playback','POST',{playing,position});
+  } catch(e) { status(e.message); }
 }
+
+setInterval(()=>{
+  if(!currentRoom || !ytPlayer || Number(me?.id)!==roomOwnerId) return;
+  const now=Date.now(), time=ytPlayer.getCurrentTime()||0;
+  const playing=ytPlayer.getPlayerState()===YT.PlayerState.PLAYING;
+  if(ytLastSample) {
+    const elapsed=(now-ytLastSample.stamp)/1000;
+    const drift=playing
+      ? Math.abs((time-ytLastSample.time)-elapsed)
+      : Math.abs(time-ytLastSample.time);
+    if(drift>(playing?2.2:1.5)) sendPlayback();
+  }
+  ytLastSample={time,stamp:now};
+},1200);
 
 $('video').addEventListener('play',sendPlayback);
 $('video').addEventListener('pause',sendPlayback);
