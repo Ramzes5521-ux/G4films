@@ -124,7 +124,8 @@ def init_db():
             movie TEXT DEFAULT '',
             playing INTEGER DEFAULT 0,
             position REAL DEFAULT 0,
-            updated REAL
+            updated REAL,
+            closed INTEGER DEFAULT 0
         );
 
         CREATE TABLE IF NOT EXISTS members (
@@ -168,7 +169,8 @@ def init_db():
                 'movie': "TEXT DEFAULT ''",
                 'playing': 'INTEGER DEFAULT 0',
                 'position': 'REAL DEFAULT 0',
-                'updated': 'REAL'
+                'updated': 'REAL',
+                'closed': 'INTEGER DEFAULT 0'
             },
             'members': {
                 'username': "TEXT DEFAULT ''"
@@ -751,7 +753,7 @@ def rooms_api():
             SELECT r.code,r.name,r.owner,
                    (SELECT COUNT(*) FROM members m WHERE m.room=r.code) AS member_count
             FROM rooms r
-            WHERE r.private=0
+            WHERE r.private=0 AND COALESCE(r.closed,0)=0
             ORDER BY r.updated DESC
             LIMIT 50
             '''
@@ -777,6 +779,9 @@ def join_room(code):
 
         if not room:
             return fail('Комната не найдена', 404)
+
+        if room['closed']:
+            return fail('Комната уже завершена', 410)
 
         already_member = member(
             db,
@@ -875,8 +880,52 @@ def room_info(code):
             'playing': room['playing'],
             'position': room['position'],
             'updated': room['updated'],
+            'closed': bool(room['closed']),
             'members': members
         })
+
+
+@app.post('/api/rooms/<code>/close')
+def close_room(code):
+    user, err = require_user()
+
+    if err:
+        return err
+
+    with db_conn() as db:
+        room = db.execute(
+            'SELECT owner,closed FROM rooms WHERE code=?',
+            (code,)
+        ).fetchone()
+
+        if not room:
+            return fail('Комната не найдена', 404)
+
+        if int(room['owner']) != int(user['id']):
+            return fail('Завершить комнату может только её создатель', 403)
+
+        if room['closed']:
+            return jsonify({'closed': True})
+
+        now = time.time()
+        db.execute(
+            '''
+            UPDATE rooms
+            SET closed=1,movie='',playing=0,position=0,updated=?
+            WHERE code=?
+            ''',
+            (now, code)
+        )
+
+        event(
+            db,
+            code,
+            user['id'],
+            'room_closed',
+            {'message': 'Комната завершена ведущим'}
+        )
+
+    return jsonify({'closed': True})
 
 
 @app.post('/api/rooms/<code>/leave')
