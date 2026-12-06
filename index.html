@@ -225,6 +225,7 @@ let isAdmin = false;
 let currentRoom = null;
 let eventCursor = 0;
 let pollTimer = null;
+let pollBusy = false;
 let currentMovie = '';
 let videoSync = false;
 let roomOwnerId = null;
@@ -636,7 +637,7 @@ async function enterRoom(code) {
   await refreshRoom();
 
   if(pollTimer) clearInterval(pollTimer);
-  pollTimer = setInterval(pollEvents,1600);
+  pollTimer = setInterval(pollEvents,1000);
   await pollEvents();
 }
 
@@ -887,8 +888,8 @@ async function sendReaction(reaction) {
 }
 
 async function pollEvents() {
-  if(!currentRoom) return;
-
+  if(!currentRoom || pollBusy) return;
+  pollBusy = true;
   try {
     const events = await api(
       '/api/rooms/'+encodeURIComponent(currentRoom)+'/events?since='+eventCursor
@@ -926,6 +927,8 @@ async function pollEvents() {
     }
   } catch(e) {
     console.log('events',e);
+  } finally {
+    pollBusy = false;
   }
 }
 
@@ -981,13 +984,10 @@ $('video').addEventListener('seeked',sendPlayback);
 
 setInterval(()=>{
   if(!currentRoom||Number(me?.id)!==roomOwnerId)return;
-  if(ytPlayer&&ytPlayer.getPlayerState&&ytPlayer.getPlayerState()===YT.PlayerState.PLAYING) {
-    const p=ytPlayer.getCurrentTime()||0;
-    if(Math.abs(p-(window._g4LastYt||p))>2.5)sendPlayback();
-    window._g4LastYt=p;
-  }
+  if(direct(currentMovie)&&!$('video').paused)sendPlayback();
+  if(ytPlayer&&ytPlayer.getPlayerState&&ytPlayer.getPlayerState()===YT.PlayerState.PLAYING)sendPlayback();
   if(rutubeFrame&&!rutubeState.ad&&rutubeState.playing)sendPlayback();
-},2500);
+},3000);
 
 async function sendSignal(to,signal) {
   if(!currentRoom)return;
