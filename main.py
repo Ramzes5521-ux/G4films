@@ -19,7 +19,7 @@ from flask_cors import CORS
 
 from sources import register_source_routes
 
-from telegram import Update
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from telegram.ext import (
     Application,
     CommandHandler,
@@ -48,7 +48,23 @@ TOKEN = (
 )
 
 BOT_USERNAME = 'G4filmsBot'
+WEBAPP_URL = os.getenv(
+    'WEBAPP_URL',
+    'https://ramzes5521-ux.github.io/G4films/'
+).strip()
 ADMIN_IDS = {6000223010}
+
+
+def app_keyboard(query=''):
+    url = WEBAPP_URL
+    if query:
+        url += ('&' if '?' in url else '?') + query
+    return InlineKeyboardMarkup([[
+        InlineKeyboardButton(
+            '🎬 Открыть G4films',
+            web_app=WebAppInfo(url=url)
+        )
+    ]])
 
 DB_PATH = os.getenv('DATABASE_PATH', 'g4films.db')
 PORT = int(os.getenv('PORT', '8080'))
@@ -1262,18 +1278,18 @@ async def start(
 
     if args and args[0].startswith('join_'):
         code = args[0][5:]
-
         await message.reply_text(
-            f'🍿 Приглашение в комнату G4films: {code}\n'
-            'Открой Mini App и введи код комнаты.'
+            f'🍿 Приглашение в комнату G4films: {code}',
+            reply_markup=app_keyboard('join=' + code)
         )
         return
 
     await message.reply_text(
         '🎬 Добро пожаловать в G4films!\n'
-        'Открой Mini App через кнопку Open App.\n'
+        'Нажми кнопку ниже, чтобы открыть приложение.\n'
         '/room — комнаты\n'
-        '/help — помощь'
+        '/help — помощь',
+        reply_markup=app_keyboard()
     )
 
 
@@ -1285,8 +1301,8 @@ async def room_command(
 
     if message:
         await message.reply_text(
-            '🍿 Создавай комнаты и приглашай друзей '
-            'в Mini App G4films.'
+            '🍿 Открывай комнаты, создавай новые и приглашай друзей.',
+            reply_markup=app_keyboard('page=rooms')
         )
 
 
@@ -1299,9 +1315,10 @@ async def help_command(
     if message:
         await message.reply_text(
             '🎬 G4films\n'
-            '/start — запуск\n'
-            '/room — комнаты\n'
-            '/help — помощь'
+            '/start — открыть приложение\n'
+            '/room — открыть комнаты\n'
+            '/help — помощь',
+            reply_markup=app_keyboard()
         )
 
 
