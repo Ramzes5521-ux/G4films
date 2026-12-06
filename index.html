@@ -208,10 +208,9 @@ input:focus,textarea:focus,select:focus{border-color:#a47aff}
     <div class="watch-top">
       <button class="ghost" onclick="go('rooms')">← Комнаты</button>
       <span class="badge" id="roomBadge">Не в комнате</span>
-      <button class="ghost" onclick="copyInvite()">Пригласить ↗</button>
     </div>
     <div class="panel">
-      <div class="section-head"><div><div class="eyebrow">WATCH PARTY ROOM</div><h2 id="roomTitle">Твоя комната</h2></div><div class="row" style="gap:6px;justify-content:flex-end"><button id="closeRoomButton" class="danger hidden" onclick="closeRoom()">Завершить</button><button class="ghost" onclick="leaveRoom()">Выйти</button></div></div>
+      <div class="section-head"><div><div class="eyebrow">WATCH PARTY ROOM</div><h2 id="roomTitle">Твоя комната</h2></div><div class="row room-actions" style="gap:6px;justify-content:flex-end"><button class="secondary" onclick="copyInvite()">Пригласить ↗</button><button id="closeRoomButton" class="danger hidden" onclick="closeRoom()">Завершить</button><button class="ghost" onclick="leaveRoom()">Выйти</button></div></div>
       <div id="roomInfo" class="small">Создай комнату или присоединись к друзьям.</div>
       <div id="members" style="margin-top:9px"></div>
     </div>
@@ -278,9 +277,9 @@ input:focus,textarea:focus,select:focus{border-color:#a47aff}
   <div id="status" class="status">Подключение к G4films...</div>
 </main>
 <nav class="bottom-nav">
-  <button class="nav-btn active" data-page="home" onclick="go('home')"><span>⌂</span>Главная</button>
-  <button class="nav-btn" data-page="catalog" onclick="go('catalog')"><span>⌕</span>Найти</button>
   <button class="nav-btn" data-page="rooms" onclick="go('rooms')"><span>◉</span>Комнаты</button>
+  <button class="nav-btn" data-page="catalog" onclick="go('catalog')"><span>⌕</span>Найти</button>
+  <button class="nav-btn active" data-page="home" onclick="go('home')"><span>⌂</span>Главная</button>
   <button class="nav-btn" data-page="watch" onclick="go('watch')"><span>▶</span>Смотреть</button>
   <button class="nav-btn" data-page="profile" onclick="go('profile')"><span>◉</span>Профиль</button>
 </nav>
