@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090817">
+<title>G4films — тест RUTUBE Player</title>
+<style>
+:root{color-scheme:dark;--bg:#090817;--panel:#15132b;--line:rgba(185,151,255,.2);--purple:#8755f5;--text:#f7f3ff;--muted:#aaa3c2}
+*{box-sizing:border-box}body{margin:0;padding:18px 14px 40px;background:radial-gradient(ellipse at 10% 0%,#38206a 0,transparent 35%),var(--bg);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:760px;margin:auto}h1{font-size:23px;margin:6px 0 8px}.muted{color:var(--muted);font-size:13px;line-height:1.5}
+.panel{padding:15px;margin:14px 0;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+input,button{font:inherit;border-radius:11px;padding:12px;border:1px solid var(--line)}
+input{width:100%;margin:7px 0;background:#0d0b1c;color:white}
+button{background:linear-gradient(120deg,var(--purple),#b34ee8);color:white;font-weight:700;margin:4px 4px 4px 0}
+button.secondary{background:#292444}
+.player{aspect-ratio:16/9;background:#000;border-radius:13px;overflow:hidden}.player iframe{width:100%;height:100%;border:0}
+.controls{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+#log{max-height:230px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:11px ui-monospace,monospace;color:#d9ccff;background:#0b0918;padding:10px;border-radius:10px}
+.state{color:#d7baff;font-size:13px;margin:8px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>G4films — тест видеоплеера RUTUBE</h1>
+<p class="muted">Отдельная тестовая страница. Она не меняет основное приложение. Вставь публичную ссылку RUTUBE, затем проверь запуск, паузу, перемотку и события плеера на iPhone.</p>
+<section class="panel">
+<label for="videoUrl">Ссылка на видео RUTUBE</label>
+<input id="videoUrl" placeholder="https://rutube.ru/video/…/ или /play/embed/…">
+<button id="load">Загрузить плеер</button>
+<div class="state" id="status">Плеер ещё не загружен</div>
+<div class="player" id="player"></div>
+<div class="controls">
+<button id="play" disabled>▶ Старт</button><button id="pause" class="secondary" disabled>Ⅱ Пауза</button>
+<button id="back" class="secondary" disabled>−10 сек</button><button id="forward" class="secondary" disabled>+10 сек</button>
+</div>
+<div class="controls">
+<input id="seek" type="number" min="0" step="1" value="30" aria-label="Время перемотки в секундах" style="max-width:150px">
+<button id="seekTo" class="secondary" disabled>Перейти к секунде</button>
+</div>
+</section>
+<section class="panel">
+<strong>События от плеера</strong>
+<p class="muted">Нужны для проверки готовности, времени, состояния и рекламных вставок.</p>
+<div id="log">Ожидание событий…</div>
+<button id="clear" class="secondary">Очистить журнал</button>
+</section>
+<p class="muted">Важно: это технический тест. Наличие видео на RUTUBE само по себе не подтверждает право на включение фильма в каталог G4films. На iPhone браузер может потребовать отдельное нажатие для запуска; рекламные вставки могут временно мешать синхронизации.</p>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+let frame=null,ready=false,lastTime=0;
+function log(message){const line=new Date().toLocaleTimeString()+'  '+message;const el=$('log');if(el.textContent==='Ожидание событий…')el.textContent='';el.textContent=line+'\n'+el.textContent;}
+function videoId(value){
+  try{
+    const u=new URL(value.trim());
+    if(!['rutube.ru','www.rutube.ru','rutube.com','www.rutube.com'].includes(u.hostname))return null;
+    const m=u.pathname.match(/\/(?:video|play\/embed)\/([a-f0-9]{20,40})/i);
+    return m?m[1]:null;
+  }catch(e){return null;}
+}
+function command(type,data={}){
+  if(!frame?.contentWindow){log('Команда не отправлена: плеер не загружен');return;}
+  frame.contentWindow.postMessage(JSON.stringify({type,data}),'*');
+  log('→ '+type+' '+JSON.stringify(data));
+}
+function load(){
+  const id=videoId($('videoUrl').value);
+  if(!id){$('status').textContent='Не распознал ссылку. Нужна обычная публичная ссылка на видео RUTUBE.';return;}
+  ready=false;lastTime=0;
+  $('player').innerHTML='';
+  frame=document.createElement('iframe');
+  frame.title='RUTUBE video player';
+  frame.allow='autoplay; clipboard-write; fullscreen; picture-in-picture';
+  frame.allowFullscreen=true;
+  frame.src='https://rutube.ru/play/embed/'+id+'?skinColor=8755f5';
+  frame.addEventListener('load',()=>log('iframe загружен; ждём player:ready'));
+  $('player').appendChild(frame);
+  $('status').textContent='Загружаем видео '+id;
+  log('Загрузка видео '+id);
+}
+$('load').addEventListener('click',load);
+$('play').addEventListener('click',()=>command('player:play'));
+$('pause').addEventListener('click',()=>command('player:pause'));
+$('back').addEventListener('click',()=>command('player:relativelySeek',{time:-10}));
+$('forward').addEventListener('click',()=>command('player:relativelySeek',{time:10}));
+$('seekTo').addEventListener('click',()=>command('player:setCurrentTime',{time:Math.max(0,Number($('seek').value)||0)}));
+$('clear').addEventListener('click',()=>$('log').textContent='Журнал очищен');
+window.addEventListener('message',event=>{
+  if(!frame||event.source!==frame.contentWindow)return;
+  if(!/rutube\.ru$/.test(new URL(event.origin).hostname))return;
+  let msg=event.data;
+  if(typeof msg==='string'){try{msg=JSON.parse(msg)}catch(e){return}}
+  if(!msg||typeof msg!=='object'||typeof msg.type!=='string')return;
+  const d=msg.data||{};
+  if(msg.type==='player:ready'){ready=true;$('status').textContent='Плеер готов';['play','pause','back','forward','seekTo'].forEach(id=>$(id).disabled=false);}
+  if(msg.type==='player:currentTime'&&Number.isFinite(Number(d.time)))lastTime=Number(d.time);
+  if(msg.type==='player:changeState')$('status').textContent='Состояние: '+(d.state||'неизвестно')+' · '+lastTime.toFixed(1)+' сек';
+  if(msg.type==='player:rollState')$('status').textContent='Реклама: '+(d.type||'')+' / '+(d.state||'');
+  log('← '+msg.type+' '+JSON.stringify(d));
+});
+</script>
+</body>
+</html>
