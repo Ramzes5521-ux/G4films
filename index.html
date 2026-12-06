@@ -973,9 +973,13 @@ function applyPlayback(d) {
   if(direct(currentMovie)) {
     const v=$('video');
     if(v.src) {
-      if(Math.abs(v.currentTime-p)>1.5){try{v.currentTime=p;}catch(e){}}
-      if(d.playing&&v.paused)v.play().catch(()=>{});
-      else if(!d.playing&&!v.paused)v.pause();
+      if(v.readyState < 1) {
+        pendingPlayback = d;
+      } else {
+        if(Math.abs(v.currentTime-p)>1.5){try{v.currentTime=p;}catch(e){}}
+        if(d.playing&&v.paused)v.play().catch(()=>{});
+        else if(!d.playing&&!v.paused)v.pause();
+      }
     }
   } else if(ytId(currentMovie)) {
     if(!ytPlayer||typeof ytPlayer.getCurrentTime!=='function'||ytPlayer.getPlayerState()===-1)pendingPlayback=d;
@@ -1014,6 +1018,34 @@ async function sendPlayback() {
 $('video').addEventListener('play',sendPlayback);
 $('video').addEventListener('pause',sendPlayback);
 $('video').addEventListener('seeked',sendPlayback);
+$('video').addEventListener('loadedmetadata',()=>{
+  if(pendingPlayback) {
+    const state=pendingPlayback;
+    pendingPlayback=null;
+    applyPlayback(state);
+  }
+});
+
+// Guests periodically reconcile against the server's authoritative playback state.
+// This recovers missed events and handles players that were not ready when sync arrived.
+let playbackReconcileBusy=false;
+async function reconcilePlayback() {
+  if(!currentRoom || Number(me?.id)===roomOwnerId || playbackReconcileBusy)return;
+  playbackReconcileBusy=true;
+  try {
+    const state=await api('/api/rooms/'+encodeURIComponent(currentRoom));
+    if(state.movie && state.movie!==currentMovie) {
+      $('movieUrl').value=state.movie;
+      loadMovie(state.movie);
+    }
+    if(state.movie) applyPlayback(state);
+  } catch(e) {
+    console.log('playback reconcile',e);
+  } finally {
+    playbackReconcileBusy=false;
+  }
+}
+setInterval(reconcilePlayback,2000);
 
 setInterval(()=>{
   if(!currentRoom||Number(me?.id)!==roomOwnerId)return;
