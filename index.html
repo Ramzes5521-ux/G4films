@@ -58,6 +58,11 @@ input:focus,textarea:focus,select:focus{border-color:#a47aff}
 .member{display:inline-flex;align-items:center;padding:7px 10px;border-radius:20px;background:#30234e;color:#e4d4ff;font-size:10px;margin:3px}
 .watch-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0 12px}
 .watch-stage{overflow:hidden;border:1px solid var(--line);border-radius:20px;background:#000;box-shadow:0 15px 40px #0008}
+.watch-stage.player-fullscreen-fallback{position:fixed;inset:0;z-index:9999;width:100vw;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;box-shadow:none;background:#080710;display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,330px);grid-template-rows:minmax(0,1fr);overflow:hidden}
+.watch-stage.player-fullscreen-fallback .player-wrap{height:100%;min-height:0;aspect-ratio:auto;grid-column:1;grid-row:1}
+.watch-stage.player-fullscreen-fallback .player-wrap video{width:100%;height:100%;object-fit:contain;flex:1;min-height:0}
+.watch-stage.player-fullscreen-fallback #youtubeBox{height:100%;aspect-ratio:auto}
+.watch-stage.player-fullscreen-fallback .player-caption{grid-column:1;grid-row:1;align-self:end;z-index:3;background:linear-gradient(transparent,#090710dd);padding:18px 20px 14px;border:0}
 .watch-stage:fullscreen{width:100vw;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;box-shadow:none;background:#080710;display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,330px);grid-template-rows:minmax(0,1fr);overflow:hidden}
 .watch-stage:fullscreen .player-wrap{height:100%;min-height:0;aspect-ratio:auto;grid-column:1;grid-row:1}
 .watch-stage:fullscreen .player-wrap video{width:100%;height:100%;object-fit:contain;flex:1;min-height:0}
@@ -73,7 +78,7 @@ input:focus,textarea:focus,select:focus{border-color:#a47aff}
 .room-chat-compose input{min-width:0;flex:1;margin:0;padding:11px 12px;font-size:12px}
 .room-chat-compose button{flex:0 0 42px;padding:10px 0;border-radius:12px}
 @media(max-width:700px){
- .watch-stage:fullscreen{grid-template-columns:minmax(0,1fr) minmax(190px,32vw)}
+ .watch-stage:fullscreen,.watch-stage.player-fullscreen-fallback{grid-template-columns:minmax(0,1fr) minmax(190px,32vw)}
  .room-chat{padding:9px;gap:7px}
  .room-chat-head strong{font-size:12px}.room-chat-head span:not(.chat-live-dot){font-size:9px}
  .room-chat .reactions button{font-size:13px;padding:6px 1px}
@@ -81,7 +86,7 @@ input:focus,textarea:focus,select:focus{border-color:#a47aff}
  .room-chat-compose input{font-size:11px;padding:9px}
 }
 @media(max-width:480px){
- .watch-stage:fullscreen{grid-template-columns:minmax(0,1fr) minmax(150px,38vw)}
+ .watch-stage:fullscreen,.watch-stage.player-fullscreen-fallback{grid-template-columns:minmax(0,1fr) minmax(150px,38vw)}
  .room-chat{padding:6px;gap:6px}
  .room-chat .reactions{gap:2px}.room-chat .reactions button{font-size:11px}
  .room-chat-compose{gap:4px}.room-chat-compose button{flex-basis:32px}
@@ -974,9 +979,16 @@ function changePlayerSpeed(value) {
 }
 function togglePlayerFullscreen() {
   const stage=$('watchStage')||document.querySelector('.watch-stage');
-  if(document.fullscreenElement){document.exitFullscreen?.();return;}
-  if(stage.requestFullscreen){stage.requestFullscreen().catch(()=>{});}
-  else if($('video').webkitEnterFullscreen){$('video').webkitEnterFullscreen();}
+  if(document.fullscreenElement===stage || stage.classList.contains('player-fullscreen-fallback')) {
+    if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});
+    stage.classList.remove('player-fullscreen-fallback');
+    return;
+  }
+  if(stage.requestFullscreen) {
+    stage.requestFullscreen().catch(()=>stage.classList.add('player-fullscreen-fallback'));
+  } else {
+    stage.classList.add('player-fullscreen-fallback');
+  }
 }
 async function togglePlayerPip() {
   const v=$('video');
