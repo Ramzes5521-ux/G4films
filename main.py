@@ -3,7 +3,8 @@ import os
 import uuid
 import logging
 import threading
-from flask import Flask, request, jsonify
+
+from flask import Flask
 from telegram import Update
 from telegram.ext import (
     Application,
@@ -17,15 +18,18 @@ logging.basicConfig(level=logging.INFO)
 
 TOKEN = os.getenv("BOT_TOKEN")
 BOT_USERNAME = "G4filmsBot"
-web = Flask(__name__)
 
-@web.route("/")
-def home():
-    return "G4films API is running!"
 rooms = {}
 user_rooms = {}
 
 REACTIONS = ["❤️", "😂", "🔥", "😮"]
+
+web = Flask(__name__)
+
+
+@web.route("/")
+def home():
+    return "G4films API is running!"
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -49,7 +53,9 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 )
             return
 
-        await update.message.reply_text("Комната не найдена или уже закрыта.")
+        await update.message.reply_text(
+            "Комната не найдена или уже закрыта."
+        )
         return
 
     await update.message.reply_text(
@@ -141,7 +147,9 @@ async def movie_link(update: Update, context: ContextTypes.DEFAULT_TYPE):
             except Exception:
                 logging.exception("Ошибка отправки сообщения")
 
-    await update.message.reply_text("✅ Сообщение отправлено в чат комнаты.")
+    await update.message.reply_text(
+        "✅ Сообщение отправлено в чат комнаты."
+    )
 
 
 async def chat_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -173,11 +181,12 @@ def main():
     app.add_handler(CommandHandler("room", room))
     app.add_handler(CommandHandler("chat", chat_command))
     app.add_handler(CommandHandler("help", help_command))
+
     app.add_handler(
         MessageHandler(filters.TEXT & ~filters.COMMAND, movie_link)
     )
 
-        threading.Thread(
+    threading.Thread(
         target=lambda: web.run(
             host="0.0.0.0",
             port=int(os.environ.get("PORT", 8080)),
@@ -192,4 +201,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
