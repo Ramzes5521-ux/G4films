@@ -13,7 +13,7 @@ header{padding:22px 18px;background:linear-gradient(135deg,#171b38,#101326);bord
 .logo{font-size:29px;font-weight:900;color:#a78bfa}
 .sub{color:#9299b8;font-size:12px;margin-top:5px}
 main{padding:16px;max-width:650px;margin:auto}
-h2{font-size:18px;margin:20px 0 12px}
+h2{font-size:18px;margin:12px 0}
 .card{background:#14192b;border:1px solid #292f4d;border-radius:15px;padding:15px;margin-bottom:12px}
 input,select{width:100%;padding:13px;margin:6px 0;background:#0b1020;color:white;border:1px solid #343b5e;border-radius:9px;font-size:15px}
 button{border:0;border-radius:10px;padding:13px 15px;background:#7655ed;color:white;font-weight:bold;font-size:14px;margin:5px 3px 5px 0}
@@ -21,15 +21,19 @@ button.secondary{background:#252c49}
 button.danger{background:#a33c59}
 button:disabled{opacity:.5}
 .small{font-size:12px;color:#a4abc5}
-.status{color:#a78bfa;font-size:13px;margin:10px 0}
+.status{color:#a78bfa;font-size:13px;margin:10px 0;overflow-wrap:anywhere}
 .hidden{display:none!important}
 #video{width:100%;background:#000;border-radius:12px;max-height:300px}
+#youtubeFrame{width:100%;height:230px;border:0;border-radius:12px;background:#000}
 #chatMessages{height:180px;overflow:auto;background:#0b1020;border-radius:10px;padding:10px;font-size:13px}
-.message{padding:6px 0;border-bottom:1px solid #252b43;overflow-wrap:anywhere}
+.message{padding:7px 0;border-bottom:1px solid #252b43;overflow-wrap:anywhere}
 .members{display:flex;flex-wrap:wrap;gap:7px}
 .member{padding:7px 10px;background:#242b48;border-radius:20px;font-size:12px}
 .tabs{display:flex;gap:7px;flex-wrap:wrap;margin:15px 0}
 .tabs button{flex:1}
+.row{display:flex;gap:6px;align-items:center}
+.row input{flex:1;min-width:0}
+.row button{flex-shrink:0}
 </style>
 </head>
 <body>
@@ -52,7 +56,7 @@ button:disabled{opacity:.5}
  <section id="rooms">
   <div class="card">
    <h2>Создать комнату</h2>
-   <input id="roomName" placeholder="Название комнаты">
+   <input id="roomName" maxlength="60" placeholder="Название комнаты">
    <select id="roomPrivate">
     <option value="0">🌍 Открытая комната</option>
     <option value="1">🔒 Приватная комната</option>
@@ -79,31 +83,37 @@ button:disabled{opacity:.5}
   <div class="card">
    <h2>Текущая комната</h2>
    <div id="roomInfo" class="status">Ты пока не в комнате.</div>
+   <button class="secondary" onclick="copyInvite()">🔗 Скопировать приглашение</button>
+   <button class="danger" onclick="leaveRoom()">Выйти из комнаты</button>
    <div id="members" class="members"></div>
   </div>
 
   <div class="card">
-   <h2>Фильм</h2>
+   <h2>🎥 Фильм</h2>
    <input id="movieUrl" placeholder="Ссылка на MP4 или YouTube">
-   <button onclick="setMovie()">Добавить фильм</button>
-   <video id="video" controls playsinline></video>
-   <div class="small">Для прямого видео используй ссылку на MP4. YouTube может запрещать встраивание отдельных роликов.</div>
+   <button onclick="setMovie()">Добавить фильм для всех</button>
+   <video id="video" controls playsinline preload="metadata"></video>
+   <div id="youtubeBox"></div>
+   <div class="small">MP4 поддерживает синхронизацию воспроизведения. YouTube открывается во встроенном плеере, но его пауза и перемотка не синхронизируются.</div>
   </div>
 
   <div class="card">
-   <h2>Голосовая связь</h2>
-   <div id="voiceStatus" class="status">Голосовая связь не подключена.</div>
-   <button onclick="startVoice()">🎙️ Включить микрофон</button>
+   <h2>🎙️ Голосовая связь</h2>
+   <div id="voiceStatus" class="status">Голосовая связь выключена.</div>
+   <button onclick="startVoice()">Включить микрофон</button>
    <button class="danger" onclick="stopVoice()">Отключить микрофон</button>
+   <div class="small">Разреши доступ к микрофону в Telegram. Для некоторых сетей потребуется TURN-сервер.</div>
   </div>
  </section>
 
  <section id="chat" class="hidden">
   <div class="card">
-   <h2>Общий чат комнаты</h2>
+   <h2>💬 Общий чат комнаты</h2>
    <div id="chatMessages"></div>
-   <input id="chatInput" placeholder="Напиши сообщение">
-   <button onclick="sendChat()">Отправить</button>
+   <div class="row">
+    <input id="chatInput" placeholder="Напиши сообщение">
+    <button onclick="sendChat()">Отправить</button>
+   </div>
    <div>
     <button class="secondary" onclick="sendReaction('❤️')">❤️</button>
     <button class="secondary" onclick="sendReaction('😂')">😂</button>
@@ -118,7 +128,10 @@ button:disabled{opacity:.5}
 
 <script>
 const tg = window.Telegram?.WebApp;
-if(tg) tg.ready();
+if(tg){
+ tg.ready();
+ tg.expand();
+}
 
 const API = "https://g4films.fadehost.app";
 const initData = tg?.initData || "";
@@ -130,6 +143,8 @@ let pollTimer = null;
 let localStream = null;
 let peers = {};
 let videoSync = false;
+let currentMovie = "";
+let lastPlaybackEvent = 0;
 
 function showTab(id){
  ["rooms","watch","chat"].forEach(x=>{
@@ -141,25 +156,8 @@ function status(message){
  document.getElementById("status").textContent=message;
 }
 
-async function api(path,method="GET",data=null){
- const options={
-  method,
-  headers:{
-   "X-Telegram-Init-Data":initData
-  }
- };
- if(data){
-  options.headers["Content-Type"]="application/json";
-  options.body=JSON.stringify(data);
- }
- const response=await fetch(API+path,options);
- const result=await response.json();
- if(!response.ok) throw new Error(result.error||"Ошибка сервера");
- return result;
-}
-
 function requireAuth(){
- if(!initData){
+ if(!initData || !me){
   document.getElementById("authWarning").classList.remove("hidden");
   status("Открой приложение внутри Telegram.");
   return false;
@@ -167,54 +165,108 @@ function requireAuth(){
  return true;
 }
 
+async function api(path,method="GET",data=null){
+ if(!initData)throw new Error("Открой G4films внутри Telegram.");
+
+ const options={
+  method,
+  headers:{
+   "X-Telegram-Init-Data":initData
+  }
+ };
+
+ if(data!==null){
+  options.headers["Content-Type"]="application/json";
+  options.body=JSON.stringify(data);
+ }
+
+ const response=await fetch(API+path,options);
+ const result=await response.json().catch(()=>({}));
+
+ if(!response.ok){
+  throw new Error(result.error||"Ошибка сервера: "+response.status);
+ }
+ return result;
+}
+
 async function createRoom(){
  if(!requireAuth())return;
+
+ const isPrivate=document.getElementById("roomPrivate").value==="1";
+ const password=document.getElementById("roomPassword").value;
+
+ if(isPrivate && !password){
+  status("Придумай пароль для приватной комнаты.");
+  return;
+ }
+
  try{
   const result=await api("/api/rooms","POST",{
-   name:document.getElementById("roomName").value||"Комната G4films",
-   private:document.getElementById("roomPrivate").value==="1",
-   password:document.getElementById("roomPassword").value
+   name:document.getElementById("roomName").value.trim()||"Комната G4films",
+   private:isPrivate,
+   password:password
   });
+
   document.getElementById("joinCode").value=result.code;
   await enterRoom(result.code);
-  status("Комната создана!");
   showTab("watch");
- }catch(e){status(e.message)}
+  status("Комната создана!");
+ }catch(e){
+  status(e.message);
+ }
 }
 
 async function joinRoom(){
  if(!requireAuth())return;
+
  const code=document.getElementById("joinCode").value.trim();
- if(!code){status("Введи код комнаты");return}
+ if(!code){
+  status("Введи код комнаты.");
+  return;
+ }
+
  try{
   await api("/api/rooms/"+encodeURIComponent(code)+"/join","POST",{
    password:document.getElementById("joinPassword").value
   });
+
   await enterRoom(code);
   showTab("watch");
   status("Ты присоединился к комнате!");
- }catch(e){status(e.message)}
+ }catch(e){
+  status(e.message);
+ }
 }
 
 async function enterRoom(code){
  currentRoom=code;
  eventCursor=0;
- document.getElementById("roomInfo").textContent="Комната: "+code;
+ lastPlaybackEvent=0;
+
+ document.getElementById("chatMessages").innerHTML="";
+ document.getElementById("roomInfo").textContent="Загружаем комнату...";
+
  await refreshRoom();
+
  if(pollTimer)clearInterval(pollTimer);
- pollTimer=setInterval(pollEvents,2000);
+ pollTimer=setInterval(pollEvents,1500);
+
+ await pollEvents();
 }
 
 async function loadRooms(){
  if(!requireAuth())return;
+
  try{
   const rooms=await api("/api/rooms");
   const list=document.getElementById("roomList");
   list.innerHTML="";
+
   if(!rooms.length){
    list.textContent="Пока нет открытых комнат.";
    return;
   }
+
   rooms.forEach(room=>{
    const button=document.createElement("button");
    button.className="secondary";
@@ -225,68 +277,201 @@ async function loadRooms(){
    };
    list.appendChild(button);
   });
- }catch(e){status(e.message)}
+ }catch(e){
+  status(e.message);
+ }
 }
 
 async function refreshRoom(){
  if(!currentRoom)return;
+
  try{
-  const data=await api("/api/rooms/"+currentRoom);
+  const data=await api("/api/rooms/"+encodeURIComponent(currentRoom));
+
   document.getElementById("roomInfo").textContent=data.name+" · "+data.code;
+
   const members=document.getElementById("members");
   members.innerHTML="";
-  data.members.forEach(member=>{
+
+  (data.members||[]).forEach(member=>{
    const span=document.createElement("span");
    span.className="member";
-   span.textContent=member.username;
+   span.textContent=member.username||"Участник";
    members.appendChild(span);
   });
-  if(data.movie && document.getElementById("movieUrl").value!==data.movie){
-   document.getElementById("movieUrl").value=data.movie;
-   loadVideo(data.movie);
-  }
-  syncPlayback(data);
- }catch(e){status(e.message)}
-}
 
-function loadVideo(url){
- const video=document.getElementById("video");
- if(/\.(mp4|webm|ogg)(\?.*)?$/i.test(url)){
-  video.src=url;
- }else if(url.includes("youtube.com")||url.includes("youtu.be")){
-  status("YouTube требует отдельного встроенного плеера. Прямое MP4-видео поддерживается.");
- }else{
-  status("Источник не распознан. Нужна прямая ссылка на видео.");
+  if(data.movie && data.movie!==currentMovie){
+   loadMovie(data.movie);
+  }
+
+  if(data.movie){
+   applyPlayback(data);
+  }
+ }catch(e){
+  status(e.message);
  }
 }
 
-async function setMovie(){
- if(!currentRoom){status("Сначала войди в комнату");return}
- const url=document.getElementById("movieUrl").value.trim();
- if(!url)return;
+function getYouTubeId(url){
  try{
-  await api("/api/rooms/"+currentRoom+"/movie","POST",{url});
-  loadVideo(url);
-  status("Фильм добавлен!");
- }catch(e){status(e.message)}
+  const u=new URL(url);
+
+  if(u.hostname==="youtu.be" || u.hostname==="www.youtu.be"){
+   return u.pathname.slice(1).split("/")[0];
+  }
+
+  if(u.hostname.includes("youtube.com")){
+   if(u.pathname==="/watch")return u.searchParams.get("v");
+   if(u.pathname.startsWith("/embed/"))return u.pathname.split("/")[2];
+   if(u.pathname.startsWith("/shorts/"))return u.pathname.split("/")[2];
+  }
+ }catch(e){}
+ return null;
+}
+
+function isDirectVideo(url){
+ return /\.(mp4|webm|ogg)(\?.*)?(#.*)?$/i.test(url);
+}
+
+function loadMovie(url){
+ if(!url)return;
+
+ currentMovie=url;
+
+ const video=document.getElementById("video");
+ const youtubeBox=document.getElementById("youtubeBox");
+
+ video.pause();
+ video.removeAttribute("src");
+ video.load();
+ video.classList.remove("hidden");
+ youtubeBox.innerHTML="";
+
+ if(isDirectVideo(url)){
+  video.src=url;
+  video.classList.remove("hidden");
+  video.load();
+  return;
+ }
+
+ const id=getYouTubeId(url);
+
+ if(id){
+  video.classList.add("hidden");
+
+  const iframe=document.createElement("iframe");
+  iframe.id="youtubeFrame";
+  iframe.src="https://www.youtube-nocookie.com/embed/"+encodeURIComponent(id);
+  iframe.allow="autoplay; encrypted-media; picture-in-picture";
+  iframe.allowFullscreen=true;
+  youtubeBox.appendChild(iframe);
+  return;
+ }
+
+ video.classList.add("hidden");
+ status("Не удалось распознать ссылку на видео.");
+}
+
+async function setMovie(){
+ if(!currentRoom){
+  status("Сначала войди в комнату.");
+  return;
+ }
+
+ const url=document.getElementById("movieUrl").value.trim();
+ if(!url){
+  status("Вставь ссылку на фильм.");
+  return;
+ }
+
+ try{
+  await api("/api/rooms/"+encodeURIComponent(currentRoom)+"/movie","POST",{url});
+  loadMovie(url);
+  status("Фильм добавлен для участников комнаты.");
+ }catch(e){
+  status(e.message);
+ }
+}
+
+async function copyInvite(){
+ if(!currentRoom)return;
+
+ const link="https://t.me/G4filmsBot?start=join_"+currentRoom;
+
+ try{
+  if(navigator.clipboard && navigator.clipboard.writeText){
+   await navigator.clipboard.writeText(link);
+   status("Ссылка приглашения скопирована.");
+  }else{
+   prompt("Скопируй ссылку:",link);
+  }
+ }catch(e){
+  prompt("Скопируй ссылку:",link);
+ }
+}
+
+function leaveRoom(){
+ if(pollTimer){
+  clearInterval(pollTimer);
+  pollTimer=null;
+ }
+
+ stopVoice();
+
+ currentRoom=null;
+ currentMovie="";
+ eventCursor=0;
+
+ const video=document.getElementById("video");
+ video.pause();
+ video.removeAttribute("src");
+ video.load();
+
+ document.getElementById("youtubeBox").innerHTML="";
+ document.getElementById("members").innerHTML="";
+ document.getElementById("chatMessages").innerHTML="";
+ document.getElementById("roomInfo").textContent="Ты пока не в комнате.";
+
+ showTab("rooms");
+ status("Ты вышел из комнаты.");
 }
 
 async function sendChat(){
  const input=document.getElementById("chatInput");
  const message=input.value.trim();
- if(!currentRoom||!message)return;
+
+ if(!currentRoom){
+  status("Сначала войди в комнату.");
+  return;
+ }
+ if(!message)return;
+
  try{
-  await api("/api/rooms/"+currentRoom+"/chat","POST",{message});
+  await api("/api/rooms/"+encodeURIComponent(currentRoom)+"/chat","POST",{message});
   input.value="";
- }catch(e){status(e.message)}
+ }catch(e){
+  status(e.message);
+ }
 }
 
 async function sendReaction(emoji){
- if(!currentRoom)return;
+ if(!currentRoom){
+  status("Сначала войди в комнату.");
+  return;
+ }
+
  try{
-  await api("/api/rooms/"+currentRoom+"/chat","POST",{message:emoji});
- }catch(e){status(e.message)}
+  await api("/api/rooms/"+encodeURIComponent(currentRoom)+"/chat","POST",{
+   message:emoji
+  });
+ }catch(e){
+  status(e.message);
+ }
 }
+
+document.getElementById("chatInput").addEventListener("keydown",e=>{
+ if(e.key==="Enter")sendChat();
+});
 
 function addMessage(name,message){
  const box=document.getElementById("chatMessages");
@@ -299,59 +484,85 @@ function addMessage(name,message){
 
 async function pollEvents(){
  if(!currentRoom)return;
+
  try{
-  const events=await api("/api/rooms/"+currentRoom+"/events?since="+eventCursor);
+  const events=await api(
+   "/api/rooms/"+encodeURIComponent(currentRoom)+"/events?since="+eventCursor
+  );
+
   for(const event of events){
-   eventCursor=Math.max(eventCursor,event.id);
+   eventCursor=Math.max(eventCursor,Number(event.id)||0);
    const d=event.data||{};
+
    if(event.type==="chat"){
     addMessage(d.name||"Участник",d.message||"");
    }
-   if(event.type==="movie"){
+
+   if(event.type==="movie" && d.url){
     document.getElementById("movieUrl").value=d.url;
-    loadVideo(d.url);
+    if(d.url!==currentMovie)loadMovie(d.url);
    }
-   if(event.type==="playback"){
-    syncPlayback(d);
+
+   if(event.type==="playback" && Number(event.user_id)!==Number(me.id)){
+    applyPlayback(d);
    }
+
    if(event.type==="joined"){
     await refreshRoom();
-    if(localStream) await makeOffer(event.user_id);
+
+    if(localStream && Number(me.id)<Number(event.user_id)){
+     await makeOffer(event.user_id);
+    }
    }
-   if(event.type==="signal" && Number(d.target)===Number(me?.id)){
+
+   if(event.type==="signal" &&
+      Number(d.target)===Number(me.id) &&
+      Number(event.user_id)!==Number(me.id)){
     await handleSignal(event.user_id,d.signal);
    }
   }
- }catch(e){console.log(e)}
+ }catch(e){
+  console.log("Polling error:",e);
+ }
 }
 
-function syncPlayback(data){
+function applyPlayback(data){
  if(videoSync)return;
+
  const video=document.getElementById("video");
- if(!video.src)return;
+ if(!video.src || !isDirectVideo(currentMovie))return;
+
  videoSync=true;
- if(Number.isFinite(Number(data.position))){
-  if(Math.abs(video.currentTime-Number(data.position))>2){
-   video.currentTime=Number(data.position);
-  }
+
+ const position=Math.max(0,Number(data.position)||0);
+
+ if(Number.isFinite(position) &&
+    Math.abs(video.currentTime-position)>1.5){
+  try{video.currentTime=position;}catch(e){}
  }
+
  if(data.playing && video.paused){
   video.play().catch(()=>{});
  }else if(!data.playing && !video.paused){
   video.pause();
  }
- setTimeout(()=>videoSync=false,500);
+
+ setTimeout(()=>{videoSync=false;},700);
 }
 
 async function sendPlayback(){
- if(!currentRoom||videoSync)return;
+ if(!currentRoom || videoSync || !isDirectVideo(currentMovie))return;
+
  const video=document.getElementById("video");
+
  try{
-  await api("/api/rooms/"+currentRoom+"/playback","POST",{
+  await api("/api/rooms/"+encodeURIComponent(currentRoom)+"/playback","POST",{
    playing:!video.paused,
-   position:video.currentTime
+   position:video.currentTime||0
   });
- }catch(e){console.log(e)}
+ }catch(e){
+  console.log("Playback error:",e);
+ }
 }
 
 const video=document.getElementById("video");
@@ -360,35 +571,104 @@ video.addEventListener("pause",sendPlayback);
 video.addEventListener("seeked",sendPlayback);
 
 async function startVoice(){
- if(!currentRoom){status("Сначала войди в комнату");return}
+ if(!currentRoom){
+  status("Сначала войди в комнату.");
+  return;
+ }
+
+ if(localStream){
+  status("Микрофон уже включён.");
+  return;
+ }
+
+ if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+  document.getElementById("voiceStatus").textContent=
+   "Браузер не поддерживает доступ к микрофону.";
+  return;
+ }
+
  try{
-  localStream=await navigator.mediaDevices.getUserMedia({audio:true});
-  document.getElementById("voiceStatus").textContent="Микрофон включён. Подключаем участников...";
-  const room=await api("/api/rooms/"+currentRoom);
-  for(const member of room.members){
-   if(Number(member.user_id)!==Number(me.id) && Number(me.id)<Number(member.user_id)){
-    await makeOffer(member.user_id);
+  localStream=await navigator.mediaDevices.getUserMedia({
+   audio:{
+    echoCancellation:true,
+    noiseSuppression:true,
+    autoGainControl:true
+   },
+   video:false
+  });
+
+  document.getElementById("voiceStatus").textContent=
+   "Микрофон включён. Подключаем участников...";
+
+  const room=await api("/api/rooms/"+encodeURIComponent(currentRoom));
+
+  for(const member of room.members||[]){
+   if(Number(member.user_id)!==Number(me.id)){
+    const pc=newPeer(member.user_id);
+
+    localStream.getTracks().forEach(track=>{
+     const alreadyAdded=pc.getSenders().some(sender=>sender.track===track);
+     if(!alreadyAdded)pc.addTrack(track,localStream);
+    });
+
+    if(Number(me.id)<Number(member.user_id)){
+     await makeOffer(member.user_id);
+    }
    }
   }
+
+  document.getElementById("voiceStatus").textContent=
+   "Микрофон включён. Ожидаем подключения участников.";
  }catch(e){
-  document.getElementById("voiceStatus").textContent="Не удалось включить микрофон: "+e.message;
+  if(localStream){
+   localStream.getTracks().forEach(track=>track.stop());
+   localStream=null;
+  }
+  document.getElementById("voiceStatus").textContent=
+   "Не удалось включить микрофон: "+e.message;
  }
 }
 
 function newPeer(id){
+ id=String(id);
+
  if(peers[id])return peers[id];
+
  const pc=new RTCPeerConnection({
-  iceServers:[{urls:"stun:stun.l.google.com:19302"}]
+  iceServers:[
+   {urls:"stun:stun.l.google.com:19302"}
+  ]
  });
- peers[id]=pc;
- if(localStream){
-  localStream.getTracks().forEach(track=>pc.addTrack(track,localStream));
- }
- pc.onicecandidate=event=>{
-  if(event.candidate)sendSignal(id,{type:"ice",candidate:event.candidate});
+
+ const state={
+  pc:pc,
+  makingOffer:false,
+  ignoreOffer:false,
+  settingRemoteAnswer:false,
+  pendingCandidates:[],
+  polite:Number(me.id)>Number(id)
  };
+
+ peers[id]=state;
+
+ if(localStream){
+  localStream.getTracks().forEach(track=>{
+   pc.addTrack(track,localStream);
+  });
+ }
+
+ pc.onicecandidate=event=>{
+  if(event.candidate){
+   sendSignal(id,{
+    type:"ice",
+    candidate:event.candidate.toJSON()
+   }).catch(e=>console.log("ICE send error",e));
+  }
+ };
+
  pc.ontrack=event=>{
   let audio=document.getElementById("audio-"+id);
+
   if(!audio){
    audio=document.createElement("audio");
    audio.id="audio-"+id;
@@ -396,41 +676,120 @@ function newPeer(id){
    audio.playsInline=true;
    document.body.appendChild(audio);
   }
-  audio.srcObject=event.streams[0];
-  audio.play().catch(()=>{});
+
+  if(event.streams && event.streams[0]){
+   audio.srcObject=event.streams[0];
+   audio.play().catch(()=>{});
+  }
  };
- return pc;
+
+ pc.onnegotiationneeded=async()=>{
+  try{
+   state.makingOffer=true;
+   await pc.setLocalDescription();
+   await sendSignal(id,{
+    type:"description",
+    description:pc.localDescription
+   });
+  }catch(e){
+   console.log("Negotiation error:",e);
+  }finally{
+   state.makingOffer=false;
+  }
+ };
+
+ pc.onconnectionstatechange=()=>{
+  if(pc.connectionState==="failed"){
+   document.getElementById("voiceStatus").textContent=
+    "Не удалось соединиться с участником. Возможно, нужен TURN-сервер.";
+  }
+ };
+
+ return state;
 }
 
 async function sendSignal(target,signal){
- await api("/api/rooms/"+currentRoom+"/signal","POST",{
-  target:Number(target),signal
+ if(!currentRoom)return;
+
+ await api("/api/rooms/"+encodeURIComponent(currentRoom)+"/signal","POST",{
+  target:Number(target),
+  signal:signal
  });
 }
 
 async function makeOffer(id){
  try{
-  const pc=newPeer(id);
-  const offer=await pc.createOffer();
-  await pc.setLocalDescription(offer);
-  await sendSignal(id,{type:"offer",sdp:offer});
- }catch(e){console.log("Offer error",e)}
+  const state=newPeer(id);
+  const pc=state.pc;
+
+  if(pc.signalingState!=="stable")return;
+
+  await pc.setLocalDescription();
+  await sendSignal(id,{
+   type:"description",
+   description:pc.localDescription
+  });
+ }catch(e){
+  console.log("Offer error:",e);
+ }
 }
 
 async function handleSignal(from,signal){
+ if(!signal)return;
+
+ const state=newPeer(from);
+ const pc=state.pc;
+
  try{
-  const pc=newPeer(from);
-  if(signal.type==="offer"){
-   await pc.setRemoteDescription(signal.sdp);
-   const answer=await pc.createAnswer();
-   await pc.setLocalDescription(answer);
-   await sendSignal(from,{type:"answer",sdp:answer});
-  }else if(signal.type==="answer"){
-   await pc.setRemoteDescription(signal.sdp);
-  }else if(signal.type==="ice" && signal.candidate){
-   await pc.addIceCandidate(signal.candidate);
+  if(signal.type==="description" && signal.description){
+   const description=signal.description;
+
+   const readyForOffer=
+    !state.makingOffer &&
+    (pc.signalingState==="stable" || state.settingRemoteAnswer);
+
+   const collision=
+    description.type==="offer" && !readyForOffer;
+
+   state.ignoreOffer=!state.polite && collision;
+
+   if(state.ignoreOffer)return;
+
+   state.settingRemoteAnswer=description.type==="answer";
+
+   await pc.setRemoteDescription(description);
+
+   state.settingRemoteAnswer=false;
+
+   while(state.pendingCandidates.length){
+    const candidate=state.pendingCandidates.shift();
+    await pc.addIceCandidate(candidate);
+   }
+
+   if(description.type==="offer"){
+    await pc.setLocalDescription();
+    await sendSignal(from,{
+     type:"description",
+     description:pc.localDescription
+    });
+   }
   }
- }catch(e){console.log("Signal error",e)}
+
+  if(signal.type==="ice" && signal.candidate){
+   const candidate=new RTCIceCandidate(signal.candidate);
+
+   if(pc.remoteDescription && pc.remoteDescription.type){
+    await pc.addIceCandidate(candidate);
+   }else{
+    state.pendingCandidates.push(candidate);
+   }
+  }
+ }catch(e){
+  state.settingRemoteAnswer=false;
+  if(!state.ignoreOffer){
+   console.log("Signal handling error:",e);
+  }
+ }
 }
 
 function stopVoice(){
@@ -438,15 +797,39 @@ function stopVoice(){
   localStream.getTracks().forEach(track=>track.stop());
   localStream=null;
  }
- Object.values(peers).forEach(pc=>pc.close());
+
+ Object.values(peers).forEach(state=>{
+  try{state.pc.close();}catch(e){}
+ });
+
  peers={};
- document.querySelectorAll("audio[id^='audio-']").forEach(a=>a.remove());
- document.getElementById("voiceStatus").textContent="Микрофон выключен.";
+
+ document.querySelectorAll("audio[id^='audio-']").forEach(audio=>{
+  audio.srcObject=null;
+  audio.remove();
+ });
+
+ document.getElementById("voiceStatus").textContent=
+  "Микрофон выключен.";
 }
 
-if(requireAuth()){
- loadRooms();
+async function startApp(){
+ if(!requireAuth())return;
+
+ status("Подключено к Telegram.");
+
+ await loadRooms();
+
+ const startParam=tg?.initDataUnsafe?.start_param||"";
+
+ if(startParam.startsWith("join_")){
+  const code=startParam.substring(5);
+  document.getElementById("joinCode").value=code;
+  await joinRoom();
+ }
 }
+
+startApp();
 </script>
 </body>
 </html>
