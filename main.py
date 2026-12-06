@@ -17,6 +17,8 @@ from urllib.parse import parse_qsl, urlparse
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 
+from sources import register_source_routes
+
 from telegram import Update
 from telegram.ext import (
     Application,
@@ -320,6 +322,9 @@ def require_user():
         )
 
     return user, None
+
+
+register_source_routes(app, require_user)
 
 
 def is_admin(user):
