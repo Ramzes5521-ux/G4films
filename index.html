@@ -670,7 +670,7 @@ async function enterRoom(code) {
   await refreshRoom();
 
   if(pollTimer) clearInterval(pollTimer);
-  pollTimer = setInterval(pollEvents,1000);
+  pollTimer = setInterval(pollEvents,500);
   await pollEvents();
 }
 
@@ -976,7 +976,7 @@ function applyPlayback(d) {
       if(v.readyState < 1) {
         pendingPlayback = d;
       } else {
-        if(Math.abs(v.currentTime-p)>1.5){try{v.currentTime=p;}catch(e){}}
+        if(Math.abs(v.currentTime-p)>0.7){try{v.currentTime=p;}catch(e){}}
         if(d.playing&&v.paused)v.play().catch(()=>{});
         else if(!d.playing&&!v.paused)v.pause();
       }
@@ -984,19 +984,19 @@ function applyPlayback(d) {
   } else if(ytId(currentMovie)) {
     if(!ytPlayer||typeof ytPlayer.getCurrentTime!=='function'||ytPlayer.getPlayerState()===-1)pendingPlayback=d;
     else {
-      if(Math.abs((ytPlayer.getCurrentTime()||0)-p)>1.8)ytPlayer.seekTo(p,true);
+      if(Math.abs((ytPlayer.getCurrentTime()||0)-p)>0.9)ytPlayer.seekTo(p,true);
       if(d.playing&&ytPlayer.getPlayerState()!==YT.PlayerState.PLAYING)ytPlayer.playVideo();
       else if(!d.playing&&ytPlayer.getPlayerState()===YT.PlayerState.PLAYING)ytPlayer.pauseVideo();
     }
   } else if(rutubeId(currentMovie)&&rutubeFrame) {
     if(!rutubeReady) pendingPlayback=d;
     else {
-    if(Math.abs(rutubeState.position-p)>1.8)postRutube('player:setCurrentTime',{time:p});
+    if(Math.abs(rutubeState.position-p)>0.9)postRutube('player:setCurrentTime',{time:p});
     if(d.playing&&!rutubeState.playing)postRutube('player:play');
     else if(!d.playing&&rutubeState.playing)postRutube('player:pause');
     }
   }
-  setTimeout(()=>videoSync=false,1100);
+  setTimeout(()=>videoSync=false,350);
 }
 
 async function sendPlayback() {
@@ -1045,14 +1045,14 @@ async function reconcilePlayback() {
     playbackReconcileBusy=false;
   }
 }
-setInterval(reconcilePlayback,2000);
+setInterval(reconcilePlayback,1000);
 
 setInterval(()=>{
   if(!currentRoom||Number(me?.id)!==roomOwnerId)return;
   if(direct(currentMovie)&&!$('video').paused)sendPlayback();
   if(ytPlayer&&ytPlayer.getPlayerState&&ytPlayer.getPlayerState()===YT.PlayerState.PLAYING)sendPlayback();
   if(rutubeFrame&&!rutubeState.ad&&rutubeState.playing)sendPlayback();
-},3000);
+},1000);
 
 async function sendSignal(to,signal) {
   if(!currentRoom)return;
