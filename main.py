@@ -36,6 +36,10 @@ logging.basicConfig(
     format='%(asctime)s %(levelname)s %(message)s'
 )
 
+# Telegram Bot API URLs contain the bot token; suppress HTTP request URL logs.
+logging.getLogger('httpx').setLevel(logging.WARNING)
+logging.getLogger('httpcore').setLevel(logging.WARNING)
+
 TOKEN = (
     os.getenv('BOT_TOKEN')
     or os.getenv('TELEGRAM_BOT_TOKEN')
