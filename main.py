@@ -30,19 +30,28 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if code in rooms:
             rooms[code]["users"].add(user.id)
             user_rooms[user.id] = code
+
             await update.message.reply_text(
-                f"🍿 Ты присоединился к комнате G4films!\n"
+                "🍿 Ты присоединился к комнате G4films!\n"
                 f"Код комнаты: {code}\n"
-                "Теперь отправь ссылку на фильм."
+                "💬 Теперь можно общаться в общем чате."
             )
+
+            if rooms[code]["movie"]:
+                await update.message.reply_text(
+                    "🎬 Фильм в комнате:\n" + rooms[code]["movie"]
+                )
             return
 
-        await update.message.reply_text("Комната не найдена или уже закрыта.")
+        await update.message.reply_text(
+            "Комната не найдена или уже закрыта."
+        )
         return
 
     await update.message.reply_text(
         "🎬 Добро пожаловать в G4films!\n\n"
         "/room — создать комнату\n"
+        "/chat — информация о чате\n"
         "/help — помощь"
     )
 
@@ -65,7 +74,7 @@ async def room(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "🍿 Комната G4films создана!\n\n"
         f"🔑 Код: {code}\n"
         f"🔗 Приглашение: {link}\n\n"
-        "Отправь ссылку на фильм, чтобы поделиться ею с друзьями."
+        "Отправь ссылку на фильм или сообщение для общего чата."
     )
 
 
@@ -79,28 +88,46 @@ async def movie_link(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
         return
 
-    movie_url = update.message.text.strip()
+    message = update.message
+    movie_url = message.text.strip()
 
-    if not movie_url.startswith(("https://", "http://")):
-        await update.message.reply_text("Отправь корректную ссылку.")
+    if movie_url.startswith(("https://", "http://")):
+        rooms[code]["movie"] = movie_url
+
+        for member_id in rooms[code]["users"]:
+            if member_id != user.id:
+                try:
+                    await context.bot.send_message(
+                        chat_id=member_id,
+                        text=f"🎬 Новый фильм в комнате G4films:\n{movie_url}"
+                    )
+                except Exception:
+                    logging.exception("Ошибка отправки фильма")
+
+        await update.message.reply_text(
+            "✅ Ссылка на фильм сохранена в комнате!\n\n"
+            f"🎬 {movie_url}\n\n"
+            "Отправь её друзьям через приглашение в комнату."
+        )
         return
-
-    rooms[code]["movie"] = movie_url
 
     for member_id in rooms[code]["users"]:
         if member_id != user.id:
             try:
                 await context.bot.send_message(
                     chat_id=member_id,
-                    text=f"🎬 Владелец комнаты поделился фильмом:\n{movie_url}"
+                    text=f"💬 {user.first_name}:\n{message.text}"
                 )
             except Exception:
-                logging.exception("Не удалось отправить ссылку участнику")
+                logging.exception("Ошибка отправки сообщения")
 
+    await update.message.reply_text("✅ Сообщение отправлено в чат комнаты.")
+
+
+async def chat_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
-        "✅ Ссылка на фильм сохранена в комнате!\n\n"
-        f"🎬 {movie_url}\n\n"
-        "Отправь её друзьям через приглашение в комнату."
+        "💬 Общий чат G4films активен!\n"
+        "Просто отправляй сообщения боту, и они будут передаваться участникам твоей комнаты."
     )
 
 
@@ -109,8 +136,9 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "🍿 G4films\n\n"
         "/start — запуск\n"
         "/room — создать комнату\n"
+        "/chat — информация о чате\n"
         "/help — помощь\n\n"
-        "Отправь ссылку на видео после создания комнаты."
+        "Отправляй ссылки на фильмы и обычные сообщения."
     )
 
 
@@ -122,6 +150,7 @@ def main():
 
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("room", room))
+    app.add_handler(CommandHandler("chat", chat_command))
     app.add_handler(CommandHandler("help", help_command))
     app.add_handler(
         MessageHandler(filters.TEXT & ~filters.COMMAND, movie_link)
@@ -132,6 +161,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-
-
