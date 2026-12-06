@@ -60,6 +60,21 @@ input:focus,textarea:focus,select:focus{border-color:#a47aff}
 .watch-stage{overflow:hidden;border:1px solid var(--line);border-radius:20px;background:#000;box-shadow:0 15px 40px #0008}
 .player-wrap{width:100%;aspect-ratio:16/9;background:#000;position:relative}
 .player-wrap video{width:100%;height:100%;object-fit:contain;background:#000}
+.player-wrap{display:flex;flex-direction:column}
+.player-wrap video{flex:1;min-height:0}
+.custom-controls{padding:10px 12px 12px;background:linear-gradient(180deg,#171323,#0b0a10);border-top:1px solid #ffffff12}
+.player-progress{display:flex;align-items:center;gap:9px;font-size:10px;color:#c9c2d7;font-variant-numeric:tabular-nums}
+.player-progress input{flex:1;min-width:0;margin:0;padding:0;accent-color:#a66bff;height:18px}
+.player-control-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.player-main-controls,.player-extra-controls{display:flex;align-items:center;gap:6px}
+.player-icon,.player-play{box-shadow:none!important;border:1px solid #ffffff18!important;background:#282238!important;color:#f5edff!important;padding:8px 10px!important;border-radius:11px!important;min-width:38px;min-height:36px;font-size:12px}
+.player-play{background:linear-gradient(120deg,var(--purple),#b64fe9)!important;font-size:16px;min-width:42px}
+.player-icon:disabled,.player-play:disabled{opacity:.35}
+.player-extra-controls select{width:auto;margin:0;padding:7px 5px;border-radius:9px;font-size:11px;background:#282238;border:1px solid #ffffff18}
+.volume-bar{width:72px!important;margin:0!important;padding:0!important;accent-color:#a66bff}
+#youtubeBox{flex:1;min-height:0}
+@media(max-width:420px){.custom-controls{padding:8px}.player-control-row{align-items:flex-start}.player-extra-controls{gap:3px;flex-wrap:wrap;justify-content:flex-end}.player-icon{padding:7px!important;min-width:34px}.volume-bar{width:54px!important}.player-extra-controls select{font-size:10px}}
+
 #youtubeBox{width:100%;height:100%;aspect-ratio:16/9;background:#000;overflow:hidden}
 #youtubeBox iframe{width:100%;height:100%;border:0}
 .sources-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}.source-card{border:1px solid var(--line);border-radius:14px;padding:12px;background:#17142b}.source-card b{display:block;font-size:12px;margin-bottom:6px}.source-card p{color:var(--muted);font-size:11px;line-height:1.45;margin:0 0 9px}.source-card a{display:inline-block;color:#d9c2ff;font-size:11px;font-weight:800;text-decoration:none;padding:8px 10px;border:1px solid #8e69cb66;border-radius:10px}@media(max-width:360px){.sources-grid{grid-template-columns:1fr}}
@@ -164,7 +179,25 @@ input:focus,textarea:focus,select:focus{border-color:#a47aff}
     </div>
     <div class="watch-stage">
       <div class="player-wrap">
-        <video id="video" controls playsinline preload="metadata" class="hidden"></video>
+        <video id="video" playsinline preload="metadata" class="hidden"></video>
+        <div id="customControls" class="custom-controls hidden">
+          <div class="player-progress"><span id="currentTime">0:00</span><input id="seekBar" type="range" min="0" max="1000" value="0" step="1" aria-label="Позиция видео"><span id="duration">0:00</span></div>
+          <div class="player-control-row">
+            <div class="player-main-controls">
+              <button id="playerBack" class="player-icon" type="button" aria-label="Назад на 10 секунд">↶10</button>
+              <button id="playerPlay" class="player-play" type="button" aria-label="Воспроизвести">▶</button>
+              <button id="playerForward" class="player-icon" type="button" aria-label="Вперёд на 10 секунд">10↷</button>
+            </div>
+            <div class="player-extra-controls">
+              <button id="playerMute" class="player-icon" type="button" aria-label="Выключить звук">🔊</button>
+              <input id="volumeBar" class="volume-bar" type="range" min="0" max="1" value="1" step="0.05" aria-label="Громкость">
+              <select id="playbackSpeed" aria-label="Скорость воспроизведения"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select>
+              <button id="playerCaptions" class="player-icon" type="button" aria-label="Субтитры">CC</button>
+              <button id="playerPip" class="player-icon" type="button" aria-label="Картинка в картинке">▣</button>
+              <button id="playerFullscreen" class="player-icon" type="button" aria-label="Полный экран">⛶</button>
+            </div>
+          </div>
+        </div>
         <div id="youtubeBox"></div>
       </div>
       <div class="player-caption"><div><strong id="nowPlaying">Выбери видео для просмотра</strong><br><span id="playerHint">Владелец комнаты управляет просмотром</span></div><span id="syncBadge">● Ожидание</span></div>
@@ -498,6 +531,8 @@ async function joinFromHome() {
   await joinRoom();
 }
 
+initCustomPlayer();
+
 async function init() {
   if(!initData) {
     $('authWarning').classList.remove('hidden');
@@ -696,7 +731,7 @@ async function refreshRoom() {
 
     if(d.movie && d.movie !== currentMovie) loadMovie(d.movie);
     if(d.movie) applyPlayback(d);
-    $('playerHint').textContent = Number(me?.id)===roomOwnerId ? 'Ты ведущий — управляй видео через плеер' : 'Смотри синхронно с ведущим комнаты';
+    updatePlayerPermissions();
   } catch(e) {
     status(e.message);
   }
@@ -865,6 +900,101 @@ function postRutube(type,data={}) {
   rutubeFrame.contentWindow.postMessage(JSON.stringify({type,data}),'*');
 }
 
+
+function formatPlayerTime(seconds) {
+  if(!Number.isFinite(seconds)||seconds<0)return '0:00';
+  const n=Math.floor(seconds),h=Math.floor(n/3600),m=Math.floor((n%3600)/60),sec=n%60;
+  return h ? h+':'+String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0') : m+':'+String(sec).padStart(2,'0');
+}
+function canControlPlayback() {
+  return !currentRoom || Number(me?.id)===roomOwnerId;
+}
+function updatePlayerPermissions() {
+  const allowed=canControlPlayback();
+  ['playerPlay','playerBack','playerForward','seekBar'].forEach(id=>{if($(id))$(id).disabled=!allowed;});
+  $('playerHint').textContent=currentRoom ? (allowed?'Ты ведущий — управляй видео через плеер':'Управляет воспроизведением ведущий комнаты') : 'Собственный плеер G4films';
+}
+function updatePlayerUI() {
+  const v=$('video'),duration=Number.isFinite(v.duration)?v.duration:0;
+  $('currentTime').textContent=formatPlayerTime(v.currentTime||0);
+  $('duration').textContent=formatPlayerTime(duration);
+  $('seekBar').value=duration>0?Math.round((v.currentTime/duration)*1000):0;
+  $('playerPlay').textContent=v.paused?'▶':'Ⅱ';
+  $('playerPlay').setAttribute('aria-label',v.paused?'Воспроизвести':'Пауза');
+  $('playerMute').textContent=(v.muted||v.volume===0)?'🔇':'🔊';
+  $('volumeBar').value=v.muted?0:v.volume;
+  $('playbackSpeed').value=String(v.playbackRate||1);
+  const tracks=Array.from(v.textTracks||[]);
+  $('playerCaptions').classList.toggle('captions-active',tracks.some(t=>t.mode==='showing'));
+  $('playerCaptions').disabled=!tracks.length;
+}
+function togglePlayerPlayback() {
+  if(!canControlPlayback())return status('Воспроизведением управляет ведущий комнаты.');
+  const v=$('video');
+  if(v.paused)v.play().catch(()=>status('Браузер не разрешил запуск видео. Нажми ещё раз.'));
+  else v.pause();
+}
+function seekPlayer(delta) {
+  if(!canControlPlayback())return;
+  const v=$('video');if(Number.isFinite(v.duration))v.currentTime=Math.max(0,Math.min(v.duration,v.currentTime+delta));
+}
+function togglePlayerMute() {
+  const v=$('video');v.muted=!v.muted;updatePlayerUI();
+}
+function changePlayerVolume(value) {
+  const v=$('video');v.volume=Math.max(0,Math.min(1,Number(value)||0));v.muted=v.volume===0;updatePlayerUI();
+}
+function changePlayerSpeed(value) {
+  $('video').playbackRate=Number(value)||1;updatePlayerUI();
+}
+function togglePlayerFullscreen() {
+  const stage=$('watchStage')||document.querySelector('.watch-stage');
+  if(document.fullscreenElement){document.exitFullscreen?.();return;}
+  if(stage.requestFullscreen){stage.requestFullscreen().catch(()=>{});}
+  else if($('video').webkitEnterFullscreen){$('video').webkitEnterFullscreen();}
+}
+async function togglePlayerPip() {
+  const v=$('video');
+  try {
+    if(document.pictureInPictureElement)await document.exitPictureInPicture();
+    else if(document.pictureInPictureEnabled&&v.requestPictureInPicture)await v.requestPictureInPicture();
+    else status('Картинка в картинке не поддерживается этим браузером.');
+  } catch(e) { status('Не удалось включить режим «картинка в картинке».'); }
+}
+function cyclePlayerCaptions() {
+  const tracks=Array.from($('video').textTracks||[]);
+  if(!tracks.length)return status('У этого видео нет встроенных дорожек субтитров.');
+  const active=tracks.findIndex(t=>t.mode==='showing');
+  tracks.forEach(t=>t.mode='disabled');
+  if(active<0)tracks[0].mode='showing';
+  else if(active<tracks.length-1)tracks[active+1].mode='showing';
+  updatePlayerUI();
+}
+function initCustomPlayer() {
+  const v=$('video');
+  $('playerPlay').addEventListener('click',togglePlayerPlayback);
+  $('playerBack').addEventListener('click',()=>seekPlayer(-10));
+  $('playerForward').addEventListener('click',()=>seekPlayer(10));
+  $('playerMute').addEventListener('click',togglePlayerMute);
+  $('volumeBar').addEventListener('input',e=>changePlayerVolume(e.target.value));
+  $('playbackSpeed').addEventListener('change',e=>changePlayerSpeed(e.target.value));
+  $('playerCaptions').addEventListener('click',cyclePlayerCaptions);
+  $('playerPip').addEventListener('click',togglePlayerPip);
+  $('playerFullscreen').addEventListener('click',togglePlayerFullscreen);
+  $('seekBar').addEventListener('input',e=>{
+    if(!canControlPlayback()||!Number.isFinite(v.duration))return;
+    v.currentTime=(Number(e.target.value)/1000)*v.duration;
+  });
+  ['timeupdate','durationchange','loadedmetadata','play','pause','volumechange','ratechange','loadeddata'].forEach(evt=>v.addEventListener(evt,updatePlayerUI));
+  v.addEventListener('seeked',()=>{updatePlayerUI();sendPlayback();});
+  v.addEventListener('ended',updatePlayerUI);
+  document.addEventListener('fullscreenchange',()=>{
+    $('playerFullscreen').textContent=document.fullscreenElement?'⛶':'⛶';
+  });
+  updatePlayerUI();
+  updatePlayerPermissions();
+}
+
 function loadMovie(url) {
   if(!url)return;
   const wasSync=videoSync;videoSync=true;
@@ -878,8 +1008,12 @@ function loadMovie(url) {
   $('syncBadge').textContent='● Подключение';
 
   if(direct(url)) {
-    v.src=url;v.classList.remove('hidden');v.load();videoSync=wasSync;return;
+    $('customControls').classList.remove('hidden');
+    $('youtubeBox').classList.add('hidden');
+    v.src=url;v.classList.remove('hidden');v.load();updatePlayerUI();updatePlayerPermissions();videoSync=wasSync;return;
   }
+  $('customControls').classList.add('hidden');
+  $('youtubeBox').classList.remove('hidden');
   v.classList.add('hidden');
   const yid=ytId(url);
   if(yid) {
