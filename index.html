@@ -1335,7 +1335,12 @@ function initCustomPlayer() {
   v.addEventListener('seeked',()=>{updatePlayerUI();sendPlayback();});
   v.addEventListener('ended',updatePlayerUI);
   document.addEventListener('fullscreenchange',()=>{
-    $('playerFullscreen').textContent=document.fullscreenElement?'⛶':'⛶';
+    $('playerFullscreen').textContent='⛶';
+    const stage=$('watchStage');
+    if(!document.fullscreenElement && !stage.classList.contains('player-fullscreen-fallback')) {
+      stage.classList.remove('chat-collapsed');
+      $('chatToggle').textContent='💬 Чат';
+    }
   });
   updatePlayerUI();
   updatePlayerPermissions();
@@ -1375,8 +1380,19 @@ function loadMovie(url) {
     f.src='https://rutube.ru/play/embed/'+rid+'?skinColor=8c55ff';
     $('youtubeBox').appendChild(f);rutubeFrame=f;videoSync=wasSync;return;
   }
-  status('Этот адрес нельзя встроить автоматически. Открой источник отдельно или используй прямую ссылку на MP4/WebM.');
-  $('syncBadge').textContent='● Ошибка ссылки';videoSync=wasSync;
+  $('youtubeBox').innerHTML='';
+  const fallback=document.createElement('div');
+  fallback.className='empty';
+  fallback.style.cssText='height:100%;min-height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;background:radial-gradient(circle at 50% 20%,#2b1d49,#090810)';
+  const title=document.createElement('strong');title.textContent='Источник открывается отдельно';
+  const detail=document.createElement('span');detail.textContent='Этот сайт не разрешает встроенный просмотр. Открой его в браузере — ограничения сайта не обходятся.';
+  fallback.append(title,detail);
+  if(parsedUrl && ['http:','https:'].includes(parsedUrl.protocol)) {
+    const link=document.createElement('a');link.href=parsedUrl.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Открыть источник ↗';link.className='button';
+    fallback.append(link);
+  }
+  $('youtubeBox').appendChild(fallback);
+  $('syncBadge').textContent='● Внешний источник';videoSync=wasSync;
 }
 
 window.addEventListener('message',e=>{
@@ -1508,6 +1524,10 @@ async function sendChat() {
   }
 }
 
+$('chatMessages').addEventListener('scroll',()=>{
+  const box=$('chatMessages');
+  if(box.scrollHeight-box.scrollTop-box.clientHeight<45)$('chatPresence').textContent='Сообщения участников';
+});
 $('chatInput').addEventListener('keydown',e=>{
   if(e.key === 'Enter') sendChat();
 });
