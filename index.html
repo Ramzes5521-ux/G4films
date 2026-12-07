@@ -198,6 +198,20 @@ input,select,textarea{background:#100f1b;border-color:rgba(190,166,255,.15);bord
  .chat-toggle{padding:7px 8px;font-size:11px}
 }
 @media(prefers-reduced-motion:reduce){.room-chat .message{animation:none}}
+
+/* Mobile player ergonomics: keep the video wide in portrait and make chat an overlay drawer. */
+@media(max-width:480px) and (orientation:portrait){
+ .watch-stage:fullscreen,.watch-stage.player-fullscreen-fallback{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+ .watch-stage:fullscreen .room-chat,.watch-stage.player-fullscreen-fallback .room-chat{position:fixed;top:0;right:0;bottom:0;left:auto;width:min(88vw,340px);max-width:100%;height:100dvh;z-index:10001;padding:max(8px,env(safe-area-inset-top)) 8px max(8px,env(safe-area-inset-bottom));box-shadow:-18px 0 45px rgba(0,0,0,.48);grid-column:auto;grid-row:auto}
+ .watch-stage.chat-collapsed:fullscreen .room-chat,.watch-stage.chat-collapsed.player-fullscreen-fallback .room-chat{display:none}
+}
+@media(max-width:420px){
+ .player-control-row{flex-wrap:wrap;align-items:center}
+ .player-main-controls{flex:0 0 auto}
+ .player-extra-controls{flex:1 1 190px;min-width:0}
+ .player-icon{min-width:40px;min-height:40px}
+ .player-play{min-height:42px}
+}
 </style>
 </head>
 
