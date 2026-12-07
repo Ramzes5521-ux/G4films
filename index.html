@@ -161,6 +161,7 @@ input,select,textarea{background:#100f1b;border-color:rgba(190,166,255,.15);bord
 .player-caption{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
 .player-caption>div{min-width:0;overflow:hidden}.player-caption strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:min(65vw,620px)}
 .player-caption-actions{display:flex;align-items:center;gap:7px;flex-shrink:0}
+.source-open{display:inline-flex;align-items:center;justify-content:center;padding:11px 16px;border-radius:12px;background:linear-gradient(120deg,var(--purple),#b64fe9);color:#fff;text-decoration:none;font-weight:700}
 .chat-toggle{display:none;padding:8px 11px;border:1px solid rgba(255,255,255,.2);background:rgba(38,32,55,.9);border-radius:11px;color:#fff;font-size:12px;box-shadow:none}
 .watch-stage:fullscreen .chat-toggle,.watch-stage.player-fullscreen-fallback .chat-toggle{display:inline-flex}
 .watch-stage.chat-collapsed:fullscreen,.watch-stage.chat-collapsed.player-fullscreen-fallback{grid-template-columns:minmax(0,1fr)}
@@ -1290,7 +1291,8 @@ function togglePlayerFullscreen() {
   const stage=$('watchStage')||document.querySelector('.watch-stage');
   if(document.fullscreenElement===stage || stage.classList.contains('player-fullscreen-fallback')) {
     if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});
-    stage.classList.remove('player-fullscreen-fallback');
+    stage.classList.remove('player-fullscreen-fallback','chat-collapsed');
+    $('chatToggle').textContent='💬 Чат';
     return;
   }
   if(stage.requestFullscreen) {
@@ -1388,7 +1390,7 @@ function loadMovie(url) {
   const detail=document.createElement('span');detail.textContent='Этот сайт не разрешает встроенный просмотр. Открой его в браузере — ограничения сайта не обходятся.';
   fallback.append(title,detail);
   if(parsedUrl && ['http:','https:'].includes(parsedUrl.protocol)) {
-    const link=document.createElement('a');link.href=parsedUrl.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Открыть источник ↗';link.className='button';
+    const link=document.createElement('a');link.href=parsedUrl.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Открыть источник ↗';link.className='source-open';
     fallback.append(link);
   }
   $('youtubeBox').appendChild(fallback);
