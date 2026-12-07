@@ -31,6 +31,8 @@ NOTICE = "Поиск фильмов выполняется через Google Sea
 _SEARCH_CACHE = {}
 _SEARCH_CACHE_LOCK = threading.Lock()
 _SEARCH_CACHE_TTL = 600
+_SEARCH_INFLIGHT = {}
+_SEARCH_COOLDOWN_UNTIL = 0
 
 
 def _get_json(url):
@@ -175,6 +177,7 @@ def register_source_routes(app, require_user):
 
     @app.get("/api/search")
     def federated_search():
+        global _SEARCH_COOLDOWN_UNTIL
         user, error = require_user()
         if error:
             return error
@@ -183,6 +186,14 @@ def register_source_routes(app, require_user):
             return jsonify({"results": [], "errors": [], "suggestions": ""})
 
         cache_key = _normalise(query)
+        generic_terms = {"фильм", "кино", "смотреть", "онлайн", "видео", "найти", "поиск"}
+        meaningful_terms = [word for word in cache_key.split() if word not in generic_terms]
+        if not meaningful_terms:
+            return jsonify({
+                "results": [], "errors": [],
+                "suggestions": "Введи название конкретного фильма, а не общий запрос."
+            })
+
         now = time.time()
         with _SEARCH_CACHE_LOCK:
             cached = _SEARCH_CACHE.get(cache_key)
@@ -190,6 +201,28 @@ def register_source_routes(app, require_user):
                 return jsonify(cached["payload"])
             if cached:
                 _SEARCH_CACHE.pop(cache_key, None)
+            if now < _SEARCH_COOLDOWN_UNTIL:
+                return jsonify({
+                    "results": [],
+                    "errors": ["Google Search временно приостановлен из-за лимита квоты"],
+                    "suggestions": "Каталог G4films продолжает работать. Попробуй внешний поиск позже."
+                })
+            wait_event = _SEARCH_INFLIGHT.get(cache_key)
+            is_owner = wait_event is None
+            if is_owner:
+                wait_event = threading.Event()
+                _SEARCH_INFLIGHT[cache_key] = wait_event
+
+        if not is_owner:
+            wait_event.wait(timeout=25)
+            with _SEARCH_CACHE_LOCK:
+                cached = _SEARCH_CACHE.get(cache_key)
+                if cached and time.time() - cached["time"] < _SEARCH_CACHE_TTL:
+                    return jsonify(cached["payload"])
+            return jsonify({
+                "results": [], "errors": ["Поиск временно не завершился"],
+                "suggestions": "Попробуй повторить запрос немного позже."
+            })
 
         results = []
         errors = []
@@ -198,7 +231,6 @@ def register_source_routes(app, require_user):
             google_results, suggestions = search_google_movies(query)
             results.extend(google_results)
         except urllib.error.HTTPError as exc:
-            # Log provider status and a short response message, never request headers or API keys.
             try:
                 raw_error = exc.read(2000).decode("utf-8", "replace")
                 try:
@@ -211,10 +243,12 @@ def register_source_routes(app, require_user):
             except Exception:
                 provider_message = "response body unavailable"
             app.logger.warning(
-                "Google movie search HTTP %s: %s",
-                exc.code, provider_message
+                "Google movie search HTTP %s: %s", exc.code, provider_message
             )
             errors.append("Google Search (HTTP " + str(exc.code) + ")")
+            if exc.code == 429:
+                with _SEARCH_CACHE_LOCK:
+                    _SEARCH_COOLDOWN_UNTIL = time.time() + 600
         except Exception as exc:
             app.logger.warning("Google movie search failed: %s", type(exc).__name__)
             errors.append("Google Search")
@@ -237,4 +271,6 @@ def register_source_routes(app, require_user):
                 oldest = min(_SEARCH_CACHE, key=lambda key: _SEARCH_CACHE[key]["time"])
                 _SEARCH_CACHE.pop(oldest, None)
             _SEARCH_CACHE[cache_key] = {"time": time.time(), "payload": payload}
+            _SEARCH_INFLIGHT.pop(cache_key, None)
+            wait_event.set()
         return jsonify(payload)
