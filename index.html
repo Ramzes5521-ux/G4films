@@ -174,7 +174,7 @@ input:focus,textarea:focus,select:focus{border-color:#a47aff}
     </div>
     <select id="genreFilter" onchange="loadCatalog()"><option value="">Все жанры</option></select>
     <div id="catalogGrid" class="grid" style="margin-top:14px"></div>
-    <div id="externalSearchSection" class="section hidden"><div class="section-head"><h2>🌐 Найдено в источниках</h2><span class="hint" id="externalSearchCount"></span></div><div id="externalSearchResults" class="grid"></div><div id="externalSearchStatus" class="small"></div></div>
+    <div id="externalSearchSection" class="section hidden"><div class="section-head"><h2>🌐 Найдено в источниках</h2><span class="hint" id="externalSearchCount"></span></div><div id="externalSearchSuggestions" class="small"></div><div id="externalSearchResults" class="grid"></div><div id="externalSearchStatus" class="small"></div></div>
     <div id="catalogEmpty" class="empty hidden">Каталог пока пуст.</div>
   </section>
 
@@ -547,6 +547,7 @@ async function loadFederatedSearch(query) {
   if(!query || query.length<2) {
     section.classList.add('hidden');
     grid.innerHTML='';
+    $('externalSearchSuggestions').innerHTML='';
     return;
   }
   section.classList.remove('hidden');
@@ -555,6 +556,7 @@ async function loadFederatedSearch(query) {
   try {
     const data=await api('/api/search?q='+encodeURIComponent(query));
     const results=data.results||[];
+    $('externalSearchSuggestions').innerHTML=data.suggestions||'';
     $('externalSearchCount').textContent=results.length+' результатов';
     grid.innerHTML='';
     results.forEach(item=>{
@@ -576,13 +578,22 @@ async function loadFederatedSearch(query) {
       const actions=document.createElement('div');
       actions.className='movie-actions';
       const play=document.createElement('button');
-      play.textContent='▶ Открыть';
-      play.onclick=()=>watchMovie(movie);
+      play.textContent=movie.playable==='external'?'↗ Открыть страницу':'▶ Смотреть';
+      play.onclick=()=>{
+        if(movie.playable==='external') {
+          if(tg?.openLink) tg.openLink(movie.url);
+          else window.open(movie.url,'_blank','noopener,noreferrer');
+        } else watchMovie(movie);
+      };
       const source=document.createElement('button');
       source.className='secondary';
       source.textContent='Источник ↗';
-      source.onclick=()=>window.open(movie.source_url,'_blank','noopener');
-      actions.append(play,source);
+      source.onclick=()=>{
+        if(tg?.openLink) tg.openLink(movie.source_url);
+        else window.open(movie.source_url,'_blank','noopener,noreferrer');
+      };
+      if(movie.playable==='external') actions.append(play);
+      else actions.append(play,source);
       info.append(title,meta,desc,actions);
       el.appendChild(info);
       grid.appendChild(el);
