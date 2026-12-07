@@ -612,6 +612,10 @@ function posterNode(movie) {
     img.src = movie.poster;
     img.alt = movie.title || 'Постер';
     img.loading = 'lazy';
+    img.decoding = 'async';
+    img.fetchPriority = 'low';
+    img.width = 232;
+    img.height = 348;
     img.onerror = ()=>{
       const f = document.createElement('div');
       f.className = 'poster-fallback';
@@ -746,7 +750,9 @@ async function loadCatalog() {
   const requestVersion=++catalogRequestVersion;
 
   const grid = $('catalogGrid');
-  grid.innerHTML = '<div class="empty">Загружаем фильмы...</div>';
+  grid.setAttribute('aria-busy','true');
+  // Keep the previous results visible during refresh to avoid flicker while typing.
+  if(!grid.children.length) grid.innerHTML = '<div class="empty">Загружаем фильмы...</div>';
 
   try {
     const p = new URLSearchParams();
@@ -787,6 +793,8 @@ async function loadCatalog() {
     grid.innerHTML = '';
     $('catalogEmpty').classList.remove('hidden');
     $('catalogEmpty').textContent = e.message;
+  } finally {
+    if(requestVersion===catalogRequestVersion) grid.removeAttribute('aria-busy');
   }
 }
 
