@@ -1589,15 +1589,67 @@ async def help_command(
 
 
 # =====================================
+# TELEGRAM WEBHOOK
+# =====================================
+
+BOT_APP = None
+BOT_LOOP = None
+BOT_READY = threading.Event()
+TELEGRAM_WEBHOOK_URL = os.getenv(
+    'TELEGRAM_WEBHOOK_URL',
+    'https://g4films.onrender.com/telegram/webhook'
+).strip()
+# Derived from the bot token; never log or expose this value.
+WEBHOOK_SECRET = hashlib.sha256(
+    TOKEN.encode()
+).hexdigest() if TOKEN else ''
+
+
+@app.post('/telegram/webhook')
+def telegram_webhook():
+    if not BOT_READY.is_set() or BOT_APP is None or BOT_LOOP is None:
+        return jsonify({'error': 'bot_not_ready'}), 503
+
+    supplied_secret = request.headers.get(
+        'X-Telegram-Bot-Api-Secret-Token',
+        ''
+    )
+    if not WEBHOOK_SECRET or not hmac.compare_digest(
+        supplied_secret,
+        WEBHOOK_SECRET
+    ):
+        return jsonify({'error': 'unauthorized'}), 403
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({'error': 'invalid_update'}), 400
+
+    try:
+        update = Update.de_json(payload, BOT_APP.bot)
+        future = asyncio.run_coroutine_threadsafe(
+            BOT_APP.process_update(update),
+            BOT_LOOP
+        )
+        future.result(timeout=20)
+        return '', 200
+    except Exception:
+        logging.exception('Telegram webhook update failed')
+        return jsonify({'error': 'update_processing_failed'}), 500
+
+
+# =====================================
 # BOT THREAD
 # =====================================
 
 def run_bot():
+    global BOT_APP, BOT_LOOP
+
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
+    BOT_LOOP = loop
 
     try:
-        logging.info('Starting Telegram bot...')
+        logging.info('Starting Telegram bot webhook...')
 
         bot = (
             Application.builder()
@@ -1605,27 +1657,39 @@ def run_bot():
             .build()
         )
 
-        bot.add_handler(
-            CommandHandler('start', start)
+        bot.add_handler(CommandHandler('start', start))
+        bot.add_handler(CommandHandler('room', room_command))
+        bot.add_handler(CommandHandler('help', help_command))
+
+        loop.run_until_complete(bot.initialize())
+        loop.run_until_complete(bot.start())
+        loop.run_until_complete(
+            bot.bot.set_webhook(
+                url=TELEGRAM_WEBHOOK_URL,
+                secret_token=WEBHOOK_SECRET,
+                allowed_updates=Update.ALL_TYPES,
+                drop_pending_updates=False
+            )
         )
 
-        bot.add_handler(
-            CommandHandler('room', room_command)
-        )
-
-        bot.add_handler(
-            CommandHandler('help', help_command)
-        )
-
-        bot.run_polling(
-            drop_pending_updates=False,
-            stop_signals=None
-        )
+        BOT_APP = bot
+        BOT_READY.set()
+        logging.info('Telegram webhook registered successfully')
+        loop.run_forever()
 
     except Exception:
-        logging.exception(
-            'Telegram bot stopped unexpectedly'
-        )
+        logging.exception('Telegram bot webhook stopped unexpectedly')
+    finally:
+        BOT_READY.clear()
+        BOT_APP = None
+        BOT_LOOP = None
+        try:
+            if loop.is_running():
+                loop.stop()
+            if not loop.is_closed():
+                loop.close()
+        except Exception:
+            logging.exception('Telegram bot event loop cleanup failed')
 
 
 # =====================================
