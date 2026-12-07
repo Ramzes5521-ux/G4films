@@ -268,6 +268,7 @@ input:focus,textarea:focus,select:focus{border-color:#a47aff}
 
   <section id="profilePage" class="hidden">
     <div class="panel"><div class="profile-line"><div class="profile-avatar">👤</div><div><h2 id="profileName">Профиль</h2><div class="small" id="profileUsername">Участник G4films</div></div></div></div>
+    <div class="panel profile-section"><div class="section-head"><h2>👥 Друзья</h2><span class="badge" id="friendCount">0</span></div><div class="small">Добавляй друзей по персональной ссылке и приглашай их в совместный просмотр.</div><button style="width:100%;margin-top:10px" onclick="inviteFriends()">＋ Пригласить друга</button><div id="friendsList" class="vote-list"><div class="empty">Загрузка друзей...</div></div></div>
     <div class="panel"><h2>Моя статистика</h2><div class="profile-stats"><div class="stat-tile"><b id="statWatched">0</b><span>Просмотрено</span></div><div class="stat-tile"><b id="statFavorites">0</b><span>Избранное</span></div><div class="stat-tile"><b id="statLater">0</b><span>Посмотреть позже</span></div></div><button class="secondary" style="width:100%;margin-top:12px" onclick="inviteFriends()">Пригласить друзей ↗</button></div><div class="panel profile-section"><h3>▶ Продолжить просмотр</h3><div id="continueGrid" class="grid"></div><div id="continueEmpty" class="empty">Здесь появятся фильмы, которые ты открывал.</div></div><div class="panel profile-section"><h3>♡ Избранное</h3><div id="favoritesGrid" class="grid"></div><div id="favoritesEmpty" class="empty">Здесь будут сохранённые видео.</div></div><div class="panel profile-section"><h3>＋ Посмотреть позже</h3><div id="laterGrid" class="grid"></div><div id="laterEmpty" class="empty">Сохраняй фильмы, чтобы вернуться к ним позже.</div></div>
     <div id="adminPanel" class="panel hidden">
       <h2>⚙ Управление каталогом <span class="badge">ADMIN</span></h2>
@@ -327,6 +328,7 @@ let searchTimer = null;
 let movies = [];
 let previousPage = 'home';
 let roomSuggestionsBusy = false;
+let friendsCache = [];
 
 const $ = id => document.getElementById(id);
 
@@ -371,7 +373,7 @@ function go(page) {
   });
 
   if(page === 'rooms') loadRooms();
-  if(page === 'profile') { renderFavorites(); renderProfileCollections(); }
+  if(page === 'profile') { renderFavorites(); renderProfileCollections(); loadFriends(); }
   if(page === 'home') renderRecommendations();
   if(page === 'catalog') loadCatalog();
   if(page === 'chat' && !currentRoom) {
@@ -415,10 +417,35 @@ function setMood(value) {
   } else $('catalogSearch').value='';
   runSearch();
 }
-function inviteFriends() {
-  const share='https://t.me/share/url?url='+encodeURIComponent('https://t.me/G4filmsBot')+'&text='+encodeURIComponent('Давай смотреть фильмы вместе в G4films 🍿');
-  if(tg?.openTelegramLink) tg.openTelegramLink(share);
-  else window.open(share,'_blank','noopener,noreferrer');
+async function inviteFriends() {
+  try {
+    const invite=await api('/api/friends/invite','POST',{});
+    const share='https://t.me/share/url?url='+encodeURIComponent(invite.url)+'&text='+encodeURIComponent('Добавляйся ко мне в друзья в G4films и будем смотреть фильмы вместе 🍿');
+    if(tg?.openTelegramLink) tg.openTelegramLink(share);
+    else window.open(share,'_blank','noopener,noreferrer');
+  } catch(e) { status(e.message); }
+}
+async function loadFriends() {
+  try {
+    friendsCache=await api('/api/friends');
+    $('friendCount').textContent=friendsCache.length;
+    const list=$('friendsList');list.innerHTML='';
+    if(!friendsCache.length) {
+      list.innerHTML='<div class="empty">Пока нет друзей. Пригласи первого!</div>';
+      return;
+    }
+    friendsCache.forEach(friend=>{
+      const row=document.createElement('div');row.className='vote-item';
+      const top=document.createElement('div');top.className='vote-top';
+      const info=document.createElement('div');
+      const name=document.createElement('div');name.className='vote-title';name.textContent=friend.name||'Пользователь G4films';
+      const username=document.createElement('div');username.className='vote-meta';username.textContent=friend.username?'@'+friend.username:'Участник G4films';
+      info.append(name,username);
+      const remove=document.createElement('button');remove.className='secondary';remove.textContent='Убрать';
+      remove.onclick=async()=>{if(!confirm('Удалить пользователя из друзей?'))return;try{await api('/api/friends/remove','POST',{friend_id:friend.friend_id});await loadFriends();}catch(e){status(e.message);}};
+      top.append(info,remove);row.append(top);list.append(row);
+    });
+  } catch(e) { status(e.message); }
 }
 
 function favoriteIds() {
@@ -737,6 +764,15 @@ async function init() {
     const query = new URLSearchParams(window.location.search);
     const queryJoin = (query.get('join') || '').trim();
     const openRooms = query.get('page') === 'rooms' || startParam === 'rooms';
+    const friendToken = startParam.startsWith('friend_') ? startParam.slice(7).trim() : '';
+    if(friendToken) {
+      try {
+        await api('/api/friends/accept','POST',{token:friendToken});
+        status('Друг добавлен! Теперь вы можете смотреть вместе.');
+        await loadFriends();
+      } catch(e) { status(e.message); }
+    }
+
     const inviteCode = startParam.startsWith('join_')
       ? startParam.slice(5).trim()
       : queryJoin;
