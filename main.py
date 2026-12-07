@@ -1699,7 +1699,7 @@ def run_bot():
 def main():
     if not TOKEN:
         raise RuntimeError(
-            'BOT_TOKEN не задан в переменных FadeHost'
+            'BOT_TOKEN не задан в переменных Render'
         )
 
     logging.info('Initializing G4films...')
