@@ -311,7 +311,7 @@ input,select,textarea{background:#100f1b;border-color:rgba(190,166,255,.15);bord
           <button onclick="sendReaction('❤️')">❤️</button><button onclick="sendReaction('😂')">😂</button><button onclick="sendReaction('🔥')">🔥</button><button onclick="sendReaction('👏')">👏</button><button onclick="sendReaction('😮')">😮</button>
         </div>
         <div id="chatMessages" class="messages"></div>
-        <div class="room-chat-compose"><input id="chatInput" placeholder="Напиши сообщение..." maxlength="2000"><button onclick="sendChat()" aria-label="Отправить">➤</button></div>
+        <div class="room-chat-compose"><input id="chatInput" placeholder="Напиши сообщение..." maxlength="2000" aria-label="Сообщение в чат"><button id="chatSendButton" type="button" onclick="sendChat()" aria-label="Отправить сообщение" title="Отправить">➤</button></div>
       </aside>
     </div>
     <div class="add-media-actions">
@@ -403,6 +403,7 @@ let catalogRequestVersion = 0;
 let movies = [];
 let previousPage = 'home';
 let roomSuggestionsBusy = false;
+let chatSending = false;
 let friendsCache = [];
 
 const $ = id => document.getElementById(id);
@@ -1071,9 +1072,11 @@ async function enterRoom(code) {
 
 async function refreshRoom() {
   if(!currentRoom) return;
+  const roomAtStart = currentRoom;
 
   try {
-    const d = await api('/api/rooms/'+encodeURIComponent(currentRoom));
+    const d = await api('/api/rooms/'+encodeURIComponent(roomAtStart));
+    if(currentRoom !== roomAtStart) return;
 
     roomOwnerId = Number(d.owner) || null;
     $('roomInfo').textContent = 'Код: '+d.code+' · '+(d.members||[]).length+' участников';
@@ -1488,9 +1491,11 @@ async function setMovie() {
 
 async function loadRoomSuggestions() {
   if(!currentRoom || roomSuggestionsBusy || !$('roomSuggestions')) return;
+  const roomAtStart = currentRoom;
   roomSuggestionsBusy = true;
   try {
-    const items = await api('/api/rooms/'+encodeURIComponent(currentRoom)+'/suggestions');
+    const items = await api('/api/rooms/'+encodeURIComponent(roomAtStart)+'/suggestions');
+    if(currentRoom !== roomAtStart) return;
     const list=$('roomSuggestions');
     list.innerHTML='';
     if(!items.length) {
@@ -1549,16 +1554,23 @@ async function voteRoomMovie(id,value) {
 
 async function sendChat() {
   const input = $('chatInput');
+  const button = $('chatSendButton');
   const message = input.value.trim();
+  const roomAtStart = currentRoom;
 
-  if(!currentRoom) return status('Сначала войди в комнату.');
-  if(!message) return;
+  if(!roomAtStart) return status('Сначала войди в комнату.');
+  if(!message || chatSending) return;
 
+  chatSending = true;
+  if(button) button.disabled = true;
   try {
-    await api('/api/rooms/'+encodeURIComponent(currentRoom)+'/chat','POST',{message});
-    input.value = '';
+    await api('/api/rooms/'+encodeURIComponent(roomAtStart)+'/chat','POST',{message});
+    if(currentRoom === roomAtStart && input.value.trim() === message) input.value = '';
   } catch(e) {
     status(e.message);
+  } finally {
+    chatSending = false;
+    if(button) button.disabled = false;
   }
 }
 
@@ -1567,7 +1579,10 @@ $('chatMessages').addEventListener('scroll',()=>{
   if(box.scrollHeight-box.scrollTop-box.clientHeight<45)$('chatPresence').textContent='Сообщения участников';
 });
 $('chatInput').addEventListener('keydown',e=>{
-  if(e.key === 'Enter') sendChat();
+  if(e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendChat();
+  }
 });
 
 
@@ -1767,9 +1782,11 @@ $('video').addEventListener('loadedmetadata',()=>{
 let playbackReconcileBusy=false;
 async function reconcilePlayback() {
   if(!currentRoom || Number(me?.id)===roomOwnerId || playbackReconcileBusy)return;
+  const roomAtStart = currentRoom;
   playbackReconcileBusy=true;
   try {
-    const state=await api('/api/rooms/'+encodeURIComponent(currentRoom));
+    const state=await api('/api/rooms/'+encodeURIComponent(roomAtStart));
+    if(currentRoom !== roomAtStart) return;
     if(state.movie && state.movie!==currentMovie) {
       $('movieUrl').value=state.movie;
       loadMovie(state.movie);
