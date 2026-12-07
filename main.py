@@ -163,6 +163,29 @@ def init_db():
             created REAL
         );
 
+        CREATE TABLE IF NOT EXISTS user_profiles (
+            user_id INTEGER PRIMARY KEY,
+            username TEXT DEFAULT '',
+            name TEXT DEFAULT '',
+            updated REAL
+        );
+
+        CREATE TABLE IF NOT EXISTS friendships (
+            user1 INTEGER NOT NULL,
+            user2 INTEGER NOT NULL,
+            created REAL NOT NULL,
+            PRIMARY KEY(user1,user2),
+            CHECK(user1 < user2)
+        );
+
+        CREATE TABLE IF NOT EXISTS friend_invites (
+            token TEXT PRIMARY KEY,
+            inviter INTEGER NOT NULL,
+            created REAL NOT NULL,
+            used_by INTEGER,
+            used REAL
+        );
+
         CREATE INDEX IF NOT EXISTS idx_events_room_id
         ON events(room, id);
 
@@ -432,15 +455,141 @@ def me():
     if err:
         return err
 
+    name = ' '.join(filter(None, [
+        user.get('first_name', ''),
+        user.get('last_name', '')
+    ])) or 'Участник'
+    username = user.get('username', '')
+
+    with db_conn() as db:
+        db.execute(
+            '''
+            INSERT INTO user_profiles(user_id,username,name,updated)
+            VALUES(?,?,?,?)
+            ON CONFLICT(user_id) DO UPDATE SET
+                username=excluded.username,
+                name=excluded.name,
+                updated=excluded.updated
+            ''',
+            (user['id'], username, name, time.time())
+        )
+
     return jsonify({
         'id': user['id'],
-        'name': user.get(
-            'first_name',
-            'Участник'
-        ),
-        'username': user.get('username', ''),
+        'name': name,
+        'username': username,
         'is_admin': is_admin(user)
     })
+
+
+@app.get('/api/friends')
+def get_friends():
+    user, err = require_user()
+    if err:
+        return err
+
+    with db_conn() as db:
+        rows = db.execute(
+            '''
+            SELECT
+                CASE WHEN f.user1=? THEN f.user2 ELSE f.user1 END AS friend_id,
+                COALESCE(p.name, 'Пользователь G4films') AS name,
+                COALESCE(p.username, '') AS username,
+                f.created
+            FROM friendships f
+            LEFT JOIN user_profiles p
+              ON p.user_id = CASE WHEN f.user1=? THEN f.user2 ELSE f.user1 END
+            WHERE f.user1=? OR f.user2=?
+            ORDER BY f.created DESC
+            ''',
+            (user['id'], user['id'], user['id'], user['id'])
+        ).fetchall()
+
+    return jsonify([dict(row) for row in rows])
+
+
+@app.post('/api/friends/invite')
+def create_friend_invite():
+    user, err = require_user()
+    if err:
+        return err
+
+    token = uuid.uuid4().hex[:24]
+    with db_conn() as db:
+        db.execute(
+            'INSERT INTO friend_invites(token,inviter,created) VALUES(?,?,?)',
+            (token, user['id'], time.time())
+        )
+
+    return jsonify({
+        'token': token,
+        'url': 'https://t.me/G4filmsBot?startapp=friend_' + token
+    })
+
+
+@app.post('/api/friends/accept')
+def accept_friend_invite():
+    user, err = require_user()
+    if err:
+        return err
+
+    token = str(body().get('token', '')).strip()
+    if not token or len(token) > 40:
+        return fail('Некорректное приглашение')
+
+    now = time.time()
+    with db_conn() as db:
+        invite = db.execute(
+            'SELECT inviter,created,used_by FROM friend_invites WHERE token=?',
+            (token,)
+        ).fetchone()
+
+        if not invite:
+            return fail('Приглашение не найдено или уже недействительно', 404)
+        if now - float(invite['created']) > 7 * 86400:
+            return fail('Срок действия приглашения истёк', 410)
+        if invite['used_by'] and int(invite['used_by']) != int(user['id']):
+            return fail('Приглашение уже использовано', 409)
+
+        inviter = int(invite['inviter'])
+        if inviter == int(user['id']):
+            return fail('Нельзя добавить самого себя', 400)
+
+        first, second = sorted((inviter, int(user['id'])))
+        db.execute(
+            'INSERT OR IGNORE INTO friendships(user1,user2,created) VALUES(?,?,?)',
+            (first, second, now)
+        )
+        db.execute(
+            'UPDATE friend_invites SET used_by=?,used=? WHERE token=? AND used_by IS NULL',
+            (user['id'], now, token)
+        )
+
+    return jsonify({'accepted': True})
+
+
+@app.post('/api/friends/remove')
+def remove_friend():
+    user, err = require_user()
+    if err:
+        return err
+
+    try:
+        friend_id = int(body().get('friend_id'))
+    except (TypeError, ValueError):
+        return fail('Некорректный пользователь')
+
+    if friend_id == int(user['id']):
+        return fail('Нельзя удалить самого себя')
+
+    first, second = sorted((int(user['id']), friend_id))
+    with db_conn() as db:
+        db.execute(
+            'DELETE FROM friendships WHERE user1=? AND user2=?',
+            (first, second)
+        )
+
+    return jsonify({'removed': True})
 
 
 # =====================================
