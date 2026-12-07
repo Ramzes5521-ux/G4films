@@ -426,17 +426,25 @@ async function inviteFriends() {
   } catch(e) { status(e.message); }
 }
 async function inviteFriend(friend) {
+  if(!currentRoom) {
+    status('Сначала открой комнату, чтобы пригласить друга именно на совместный просмотр.');
+    go('rooms');
+    return;
+  }
+  const friendName=friend.name||friend.username||'друг';
+  const roomName=$('roomTitle')?.textContent||'комнату G4films';
+  const link=inviteLink();
+  const message='Привет, '+friendName+'! Приглашаю тебя в комнату «'+roomName+'» — посмотрим вместе 🍿 '+link;
+  const username=String(friend.username||'').replace(/^@/,'');
+  const target=/^[A-Za-z0-9_]{5,32}$/.test(username)
+    ? 'https://t.me/'+username+'?text='+encodeURIComponent(message)
+    : 'https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent('Привет, '+friendName+'! Приглашаю тебя в комнату G4films — посмотрим вместе 🍿');
   try {
-    const invite=await api('/api/friends/invite','POST',{});
-    const friendName=friend.name||friend.username||'друг';
-    const message='Привет, '+friendName+'! Заходи в G4films — давай посмотрим фильм вместе 🍿 '+invite.url;
-    const username=String(friend.username||'').replace(/^@/,'');
-    const target=/^[A-Za-z0-9_]{5,32}$/.test(username)
-      ? 'https://t.me/'+username+'?text='+encodeURIComponent(message)
-      : 'https://t.me/share/url?url='+encodeURIComponent(invite.url)+'&text='+encodeURIComponent('Привет, '+friendName+'! Давай смотреть фильмы вместе в G4films 🍿');
     if(tg?.openTelegramLink) tg.openTelegramLink(target);
     else window.open(target,'_blank','noopener,noreferrer');
-  } catch(e) { status(e.message); }
+  } catch(e) {
+    status('Не удалось открыть Telegram для отправки приглашения.');
+  }
 }
 async function loadFriends() {
   try {
