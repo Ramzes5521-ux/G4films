@@ -3,6 +3,8 @@ import json
 import re
 import urllib.parse
 import urllib.request
+import time
+import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from flask import jsonify, request
@@ -23,6 +25,11 @@ SOURCES = [
 ]
 
 NOTICE = "Поиск фильмов выполняется через Google Search. Доступность просмотра зависит от сайта-источника."
+
+# Cache repeated movie searches to reduce external API calls and latency.
+_SEARCH_CACHE = {}
+_SEARCH_CACHE_LOCK = threading.Lock()
+_SEARCH_CACHE_TTL = 600
 
 
 def _get_json(url):
@@ -174,6 +181,15 @@ def register_source_routes(app, require_user):
         if len(query) < 3 or not any(ch.isalnum() for ch in query):
             return jsonify({"results": [], "errors": [], "suggestions": ""})
 
+        cache_key = _normalise(query)
+        now = time.time()
+        with _SEARCH_CACHE_LOCK:
+            cached = _SEARCH_CACHE.get(cache_key)
+            if cached and now - cached["time"] < _SEARCH_CACHE_TTL:
+                return jsonify(cached["payload"])
+            if cached:
+                _SEARCH_CACHE.pop(cache_key, None)
+
         results = []
         errors = []
         suggestions = ""
@@ -192,8 +208,14 @@ def register_source_routes(app, require_user):
                 continue
             seen.add(key)
             unique.append(item)
-        return jsonify({
+        payload = {
             "results": unique[:30],
             "errors": errors,
             "suggestions": suggestions,
-        })
+        }
+        with _SEARCH_CACHE_LOCK:
+            if len(_SEARCH_CACHE) >= 100:
+                oldest = min(_SEARCH_CACHE, key=lambda key: _SEARCH_CACHE[key]["time"])
+                _SEARCH_CACHE.pop(oldest, None)
+            _SEARCH_CACHE[cache_key] = {"time": time.time(), "payload": payload}
+        return jsonify(payload)
