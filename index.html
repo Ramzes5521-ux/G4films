@@ -333,7 +333,7 @@ input,select,textarea{background:#100f1b;border-color:rgba(190,166,255,.15);bord
     </div>
     <div class="panel hidden" id="addMediaPanel">
       <div class="section-head"><h2>Добавить видео</h2><button class="ghost" type="button" onclick="toggleAddMedia(false)">✕ Закрыть</button></div>
-      <span class="hint">YouTube · RUTUBE · MP4 · WebM</span>
+      <span class="hint">YouTube · RUTUBE · MP4 · WebM · Zona (открытие отдельно)</span>
       <input id="movieUrl" placeholder="Вставь ссылку на видео">
       <button style="width:100%" onclick="setMovie()">Запустить для комнаты</button>
       <div class="small" style="margin-top:7px">Используй видео, которые разрешено встраивать. Платные сервисы могут требовать отдельную подписку и не всегда поддерживают встроенный просмотр.</div>
@@ -1281,6 +1281,13 @@ function direct(url) {
   return /\.(mp4|webm|ogv|ogg)(\?.*)?(#.*)?$/i.test(url);
 }
 
+function isZonaUrl(url) {
+  try {
+    const host=new URL(url).hostname.toLowerCase();
+    return ['zona.pub','zona.im','zona.plus'].some(domain=>host===domain||host.endsWith('.'+domain));
+  } catch(e) { return false; }
+}
+
 function ensureYoutubeAPI() {
   if(window.YT?.Player) { mountYoutubePlayer(); return; }
   if(ytApiLoading) return;
@@ -1459,11 +1466,12 @@ function loadMovie(url) {
   const fallback=document.createElement('div');
   fallback.className='empty';
   fallback.style.cssText='height:100%;min-height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;background:radial-gradient(circle at 50% 20%,#2b1d49,#090810)';
-  const title=document.createElement('strong');title.textContent='Источник открывается отдельно';
-  const detail=document.createElement('span');detail.textContent='Этот сайт не разрешает встроенный просмотр. Открой его в браузере — ограничения сайта не обходятся.';
+  const zona=isZonaUrl(url);
+  const title=document.createElement('strong');title.textContent=zona?'Zona — внешний просмотр':'Источник открывается отдельно';
+  const detail=document.createElement('span');detail.textContent=zona?'Открой официальный сайт Zona. Сейчас G4films не управляет воспроизведением на стороне Zona: пауза и перемотка не синхронизируются между участниками.':'Этот сайт не разрешает встроенный просмотр. Открой его в браузере — ограничения сайта не обходятся.';
   fallback.append(title,detail);
   if(parsedUrl && ['http:','https:'].includes(parsedUrl.protocol)) {
-    const link=document.createElement('a');link.href=parsedUrl.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Открыть источник ↗';link.className='source-open';
+    const link=document.createElement('a');link.href=parsedUrl.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent=zona?'Открыть фильм в Zona ↗':'Открыть источник ↗';link.className='source-open';
     fallback.append(link);
   }
   $('youtubeBox').appendChild(fallback);
