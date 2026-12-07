@@ -111,7 +111,7 @@ input:focus,textarea:focus,select:focus{border-color:#a47aff}
 
 #youtubeBox{width:100%;height:100%;aspect-ratio:16/9;background:#000;overflow:hidden}
 #youtubeBox iframe{width:100%;height:100%;border:0}
-.search-row{gap:8px;margin:8px 0 10px}.catalog-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.profile-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.stat-tile{padding:12px;border:1px solid var(--line);border-radius:14px;background:#171426;text-align:center}.stat-tile b{display:block;font-size:20px}.stat-tile span{font-size:10px;color:var(--muted)}.profile-section{margin-top:14px}.profile-section h3{font-size:15px;margin:0 0 10px}.quick-moods{display:flex;gap:7px;overflow-x:auto;padding:2px 0 8px}.quick-moods button{white-space:nowrap;padding:9px 12px;font-size:11px}.movie-actions button[data-later]{min-width:36px}.movie-actions button[data-later].saved{color:#d9b8ff;border-color:#a47aff}.search-row input{flex:1;min-width:0;margin:0;height:48px}.search-submit{flex:0 0 50px;height:48px;padding:0;font-size:28px;line-height:1;border-radius:14px;box-shadow:0 8px 22px #8c55ff22}.search-google{flex:0 0 auto;height:48px;padding:0 12px;border-radius:14px;background:#fff;color:#252525;border:1px solid #dadce0;font-weight:700;white-space:nowrap}.sources-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}.source-card{border:1px solid var(--line);border-radius:14px;padding:12px;background:#17142b}.source-card b{display:block;font-size:12px;margin-bottom:6px}.source-card p{color:var(--muted);font-size:11px;line-height:1.45;margin:0 0 9px}.source-card a{display:inline-block;color:#d9c2ff;font-size:11px;font-weight:800;text-decoration:none;padding:8px 10px;border:1px solid #8e69cb66;border-radius:10px}@media(max-width:360px){.sources-grid{grid-template-columns:1fr}}
+.search-row{gap:8px;margin:8px 0 10px}.catalog-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.profile-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.stat-tile{padding:12px;border:1px solid var(--line);border-radius:14px;background:#171426;text-align:center}.stat-tile b{display:block;font-size:20px}.stat-tile span{font-size:10px;color:var(--muted)}.profile-section{margin-top:14px}.profile-section h3{font-size:15px;margin:0 0 10px}.vote-list{display:grid;gap:9px;margin-top:12px}.vote-item{padding:11px;border:1px solid var(--line);border-radius:13px;background:#171426}.vote-top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.vote-title{font-weight:700;font-size:13px;overflow-wrap:anywhere}.vote-meta{font-size:10px;color:var(--muted);margin-top:4px}.vote-bar{height:5px;border-radius:10px;background:#332d45;overflow:hidden;margin:9px 0 6px}.vote-bar span{display:block;height:100%;background:#a47aff}.vote-actions{display:flex;gap:7px;align-items:center}.vote-actions button{padding:7px 10px;font-size:11px}.quick-moods{display:flex;gap:7px;overflow-x:auto;padding:2px 0 8px}.quick-moods button{white-space:nowrap;padding:9px 12px;font-size:11px}.movie-actions button[data-later]{min-width:36px}.movie-actions button[data-later].saved{color:#d9b8ff;border-color:#a47aff}.search-row input{flex:1;min-width:0;margin:0;height:48px}.search-submit{flex:0 0 50px;height:48px;padding:0;font-size:28px;line-height:1;border-radius:14px;box-shadow:0 8px 22px #8c55ff22}.search-google{flex:0 0 auto;height:48px;padding:0 12px;border-radius:14px;background:#fff;color:#252525;border:1px solid #dadce0;font-weight:700;white-space:nowrap}.sources-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}.source-card{border:1px solid var(--line);border-radius:14px;padding:12px;background:#17142b}.source-card b{display:block;font-size:12px;margin-bottom:6px}.source-card p{color:var(--muted);font-size:11px;line-height:1.45;margin:0 0 9px}.source-card a{display:inline-block;color:#d9c2ff;font-size:11px;font-weight:800;text-decoration:none;padding:8px 10px;border:1px solid #8e69cb66;border-radius:10px}@media(max-width:360px){.sources-grid{grid-template-columns:1fr}}
 .player-caption{padding:12px 14px;background:#151321;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .player-caption strong{font-size:13px}.player-caption span{font-size:10px;color:var(--muted)}
 .add-media-actions{display:flex;justify-content:center;margin:14px 0}
@@ -255,6 +255,14 @@ input:focus,textarea:focus,select:focus{border-color:#a47aff}
       <button style="width:100%" onclick="setMovie()">Запустить для комнаты</button>
       <div class="small" style="margin-top:7px">Используй видео, которые разрешено встраивать. Платные сервисы могут требовать отдельную подписку и не всегда поддерживают встроенный просмотр.</div>
     </div>
+    <div class="panel" id="roomVotePanel">
+      <div class="section-head"><div><div class="eyebrow">PICK THE NEXT MOVIE</div><h2>🍿 Выбираем следующий фильм</h2></div><span class="badge">Голосование</span></div>
+      <div class="small">Предложи фильм — участники комнаты смогут проголосовать. Ведущий запускает выбранное видео.</div>
+      <input id="suggestionTitle" maxlength="150" placeholder="Название фильма">
+      <input id="suggestionUrl" maxlength="1000" placeholder="Ссылка на фильм (необязательно)">
+      <button style="width:100%" onclick="suggestRoomMovie()">＋ Предложить фильм</button>
+      <div id="roomSuggestions" class="vote-list"><div class="empty">Загрузка предложений...</div></div>
+    </div>
 
   </section>
 
@@ -318,6 +326,7 @@ let editingFilmId = null;
 let searchTimer = null;
 let movies = [];
 let previousPage = 'home';
+let roomSuggestionsBusy = false;
 
 const $ = id => document.getElementById(id);
 
@@ -883,7 +892,9 @@ async function enterRoom(code) {
   currentRoom = code;
   eventCursor = 0;
   $('chatMessages').innerHTML = '';
+  $('roomSuggestions').innerHTML = '<div class="empty">Загрузка предложений...</div>';
   await refreshRoom();
+  await loadRoomSuggestions();
 
   if(pollTimer) clearInterval(pollTimer);
   pollTimer = setInterval(pollEvents,500);
@@ -1024,6 +1035,7 @@ async function leaveRoom() {
   $('closeRoomButton').classList.add('hidden');
   $('members').innerHTML = '';
   $('chatMessages').innerHTML = '';
+  $('roomSuggestions').innerHTML = '<div class="empty">Войди в комнату, чтобы увидеть предложения.</div>';
 
   const v = $('video');
   v.pause();
@@ -1286,6 +1298,67 @@ async function setMovie() {
   }
 }
 
+async function loadRoomSuggestions() {
+  if(!currentRoom || roomSuggestionsBusy || !$('roomSuggestions')) return;
+  roomSuggestionsBusy = true;
+  try {
+    const items = await api('/api/rooms/'+encodeURIComponent(currentRoom)+'/suggestions');
+    const list=$('roomSuggestions');
+    list.innerHTML='';
+    if(!items.length) {
+      list.innerHTML='<div class="empty">Пока никто ничего не предложил.</div>';
+      return;
+    }
+    const max=Math.max(1,...items.map(x=>Number(x.votes)||0));
+    items.forEach(item=>{
+      const card=document.createElement('div'); card.className='vote-item';
+      const top=document.createElement('div'); top.className='vote-top';
+      const left=document.createElement('div');
+      const title=document.createElement('div'); title.className='vote-title'; title.textContent=item.title;
+      const meta=document.createElement('div'); meta.className='vote-meta'; meta.textContent='Предложил: '+(item.by||'Участник');
+      left.append(title,meta);
+      const count=document.createElement('strong'); count.textContent=String(item.votes||0)+' ♥';
+      top.append(left,count); card.append(top);
+      const bar=document.createElement('div');bar.className='vote-bar';
+      const fill=document.createElement('span');fill.style.width=((Number(item.votes)||0)/max*100)+'%';bar.append(fill);card.append(bar);
+      const actions=document.createElement('div');actions.className='vote-actions';
+      const vote=document.createElement('button');vote.className=item.my_vote?'':'secondary';vote.textContent=item.my_vote?'♥ Голос учтён':'♡ Голосовать';
+      vote.onclick=()=>voteRoomMovie(item.id,item.my_vote?0:1);
+      actions.append(vote);
+      if(item.url) {
+        const open=document.createElement('button');open.className='secondary';open.textContent='Открыть источник';
+        open.onclick=()=>window.open(item.url,'_blank','noopener,noreferrer');
+        actions.append(open);
+      }
+      if(Number(me?.id)===roomOwnerId && item.url) {
+        const play=document.createElement('button');play.textContent='▶ Запустить';
+        play.onclick=()=>{ $('movieUrl').value=item.url; setMovie(); };
+        actions.append(play);
+      }
+      card.append(actions);list.append(card);
+    });
+  } catch(e) { status(e.message); }
+  finally { roomSuggestionsBusy=false; }
+}
+async function suggestRoomMovie() {
+  if(!currentRoom) return status('Сначала войди в комнату.');
+  const title=$('suggestionTitle').value.trim(), url=$('suggestionUrl').value.trim();
+  if(!title) return status('Укажи название фильма.');
+  try {
+    await api('/api/rooms/'+encodeURIComponent(currentRoom)+'/suggestions','POST',{title,url});
+    $('suggestionTitle').value='';$('suggestionUrl').value='';
+    await loadRoomSuggestions();
+    status('Предложение добавлено.');
+  } catch(e) { status(e.message); }
+}
+async function voteRoomMovie(id,value) {
+  if(!currentRoom) return;
+  try {
+    await api('/api/rooms/'+encodeURIComponent(currentRoom)+'/vote','POST',{suggestion_id:id,value});
+    await loadRoomSuggestions();
+  } catch(e) { status(e.message); }
+}
+
 async function sendChat() {
   const input = $('chatInput');
   const message = input.value.trim();
@@ -1364,6 +1437,7 @@ async function pollEvents() {
         break;
       }
       if(e.type === 'reaction') addReaction(d.name || 'Участник',d.reaction || '✨');
+      if(e.type === 'suggestion' || e.type === 'vote') loadRoomSuggestions();
     }
   } catch(e) {
     console.log('events',e);
