@@ -70,6 +70,37 @@ def app_keyboard(query=''):
 DB_PATH = os.getenv('DATABASE_PATH', 'g4films.db')
 PORT = int(os.getenv('PORT', '8080'))
 
+
+def prepare_database_path():
+    """Prepare durable SQLite storage and migrate the legacy DB when available."""
+    target = os.path.abspath(DB_PATH)
+    target_dir = os.path.dirname(target)
+    os.makedirs(target_dir, exist_ok=True)
+
+    legacy = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'g4films.db')
+    if target == os.path.abspath(legacy) or os.path.exists(target):
+        return
+
+    if not os.path.isfile(legacy):
+        logging.info('No legacy SQLite database found; a new database will be initialized')
+        return
+
+    source = destination = None
+    try:
+        source = sqlite3.connect(legacy, timeout=30)
+        destination = sqlite3.connect(target, timeout=30)
+        source.backup(destination)
+        destination.commit()
+        logging.info('Legacy SQLite database copied to configured persistent storage')
+    except Exception:
+        logging.exception('Failed to migrate legacy SQLite database; refusing silent fallback')
+        raise
+    finally:
+        if destination is not None:
+            destination.close()
+        if source is not None:
+            source.close()
+
 INIT_DATA_MAX_AGE = 86400
 
 app = Flask(__name__)
@@ -118,6 +149,7 @@ def db_conn():
 
 
 def init_db():
+    prepare_database_path()
     with db_conn() as db:
 
         db.execute('PRAGMA journal_mode=WAL')
