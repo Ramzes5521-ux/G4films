@@ -3,6 +3,7 @@ import json
 import re
 import urllib.parse
 import urllib.request
+import urllib.error
 import time
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -196,6 +197,24 @@ def register_source_routes(app, require_user):
         try:
             google_results, suggestions = search_google_movies(query)
             results.extend(google_results)
+        except urllib.error.HTTPError as exc:
+            # Log provider status and a short response message, never request headers or API keys.
+            try:
+                raw_error = exc.read(2000).decode("utf-8", "replace")
+                try:
+                    parsed_error = json.loads(raw_error)
+                    provider_message = str(
+                        (parsed_error.get("error") or {}).get("message") or raw_error
+                    )[:500]
+                except Exception:
+                    provider_message = raw_error[:500]
+            except Exception:
+                provider_message = "response body unavailable"
+            app.logger.warning(
+                "Google movie search HTTP %s: %s",
+                exc.code, provider_message
+            )
+            errors.append("Google Search (HTTP " + str(exc.code) + ")")
         except Exception as exc:
             app.logger.warning("Google movie search failed: %s", type(exc).__name__)
             errors.append("Google Search")
