@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: "22"
       - name: Check Python syntax
-        run: python -m py_compile main.py
+        run: python -m py_compile main.py sources.py
       - name: Extract and check browser JavaScript
         run: |
           python - <<'PY'
