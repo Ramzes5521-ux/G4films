@@ -135,6 +135,27 @@ input:focus,textarea:focus,select:focus{border-color:#a47aff}
 #status{max-width:900px;margin:12px auto;padding:0 16px}
 @media(min-width:650px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.poster-card{flex-basis:145px}.hero{padding:34px}.app-shell{padding:0 22px}}
 @media(max-width:390px){.hero{padding:20px 17px}.poster-card{flex-basis:108px}.nav-btn{min-width:48px;font-size:8px}}
+
+/* G4films visual refresh: clearer hierarchy, softer surfaces, better mobile ergonomics */
+:root{--bg:#080811;--panel:#141321;--panel2:#1b1930;--line:rgba(190,166,255,.14);--purple:#9165ff;--pink:#cf68ff;--text:#f8f7ff;--muted:#aaa6bd;--green:#73e6b8;--surface:rgba(25,23,42,.88)}
+body{background:radial-gradient(ellipse at 50% -18%,rgba(113,69,190,.28),transparent 43%),linear-gradient(180deg,#0b0a14 0%,#080811 65%);letter-spacing:.01em}
+.app-header{padding-bottom:14px}.brand{letter-spacing:1.5px}.brand-mark{border-radius:13px;background:linear-gradient(145deg,#8b68ff,#d35cf0);box-shadow:0 8px 26px rgba(139,104,255,.28)}
+.app-shell{padding-left:14px;padding-right:14px}.section{margin:20px 0 26px}.section-head{margin-bottom:14px}.section h2,.panel h2{font-size:19px;letter-spacing:-.35px}
+.hero{padding:27px 23px 24px;border-radius:28px;border-color:rgba(198,171,255,.2);background:radial-gradient(circle at 88% 18%,rgba(137,82,232,.4),transparent 38%),linear-gradient(135deg,#21163c 0%,#151125 58%,#100e1a 100%);box-shadow:0 22px 65px rgba(0,0,0,.32)}
+.hero h1{letter-spacing:-1.8px;font-weight:900}.hero p{font-size:14px;line-height:1.65;color:#d0c9df}
+button{border-radius:14px;background:linear-gradient(125deg,#805cff,#bd55e8);box-shadow:0 7px 20px rgba(131,89,255,.18);transition:transform .16s ease,filter .16s ease,box-shadow .16s ease}
+button:hover{filter:brightness(1.07)}button:active{transform:scale(.975)}button.secondary{background:#242137;border-color:rgba(190,166,255,.13);color:#e9e3f7}button.ghost{border-color:rgba(190,166,255,.2)}
+input,select,textarea{background:#100f1b;border-color:rgba(190,166,255,.15);border-radius:13px;padding:13px 14px}input:focus,textarea:focus,select:focus{border-color:#9c7aff;box-shadow:0 0 0 3px rgba(156,122,255,.12)}
+.panel,.movie-card,.room-item,.source-card,.vote-item,.stat-tile{background:linear-gradient(150deg,rgba(30,27,48,.96),rgba(17,16,29,.98));border-color:rgba(190,166,255,.13);box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.movie-card{border-radius:19px;transition:transform .18s ease,border-color .18s ease}.movie-card:active{transform:scale(.99)}.movie-info{padding:12px}.movie-title{font-size:13px;line-height:1.4}.movie-desc{line-height:1.5}.movie-actions{gap:6px}.movie-actions button{border-radius:11px}
+.poster-card{flex-basis:122px}.poster-card img,.poster-fallback{border-radius:16px;border-color:rgba(190,166,255,.16)}.poster-title{font-size:12px;line-height:1.4}.poster-meta{font-size:10px}
+.rail{gap:13px;padding-bottom:14px;scroll-snap-type:x mandatory}.poster-card{scroll-snap-align:start}
+.bottom-nav{padding-top:10px;background:rgba(14,12,25,.92);border-top-color:rgba(190,166,255,.14);box-shadow:0 -10px 30px rgba(0,0,0,.18)}.nav-btn{min-width:58px;font-weight:700;letter-spacing:.01em}.nav-btn.active{color:#e4d4ff;background:rgba(137,91,255,.16);border-radius:14px}.nav-btn span:first-child{font-size:20px}
+.badge{background:rgba(139,99,255,.16);border-color:rgba(175,143,255,.25)}.empty{background:rgba(23,21,37,.55);border-color:rgba(190,166,255,.2);line-height:1.6}
+.search-submit{font-size:25px}.search-google{font-size:12px;border-radius:13px}.quick-moods button{border-radius:22px;padding:9px 13px}.watch-stage{border-radius:20px}.room-chat{background:linear-gradient(180deg,#171426,#100e19)}
+:focus-visible{outline:2px solid #b89aff;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+@media(max-width:390px){.app-shell{padding-left:11px;padding-right:11px}.hero{padding:22px 18px}.poster-card{flex-basis:112px}.nav-btn{min-width:50px}}
 </style>
 </head>
 
@@ -158,6 +179,11 @@ input:focus,textarea:focus,select:focus{border-color:#a47aff}
     <div class="section">
       <div class="section-head"><h2>🔥 Популярное</h2><button class="ghost" onclick="go('catalog')">Все видео</button></div>
       <div id="popularRail" class="rail"><div class="empty">Загружаем...</div></div>
+    </div>
+
+    <div class="section" id="recentlyWatchedSection">
+      <div class="section-head"><h2>⏱ Недавно смотрели</h2><span class="hint">На этом устройстве</span></div>
+      <div id="recentlyWatchedRail" class="rail"><div class="empty">Здесь появятся фильмы, которые ты открывал.</div></div>
     </div>
     <div class="section">
       <div class="section-head"><h2>Недавно добавлено</h2></div>
@@ -328,6 +354,9 @@ let editingFilmId = null;
 let searchTimer = null;
 let lastFederatedQuery = '';
 let federatedSearchInFlight = false;
+let pendingFederatedQuery = '';
+let federatedSearchVersion = 0;
+let catalogRequestVersion = 0;
 let movies = [];
 let previousPage = 'home';
 let roomSuggestionsBusy = false;
@@ -401,6 +430,7 @@ function rememberMovie(movie) {
   const list=watchHistory().filter(x=>x.url!==movie.url);
   list.unshift({...movie,watchedAt:Date.now()});
   localStorage.setItem('g4f_history',JSON.stringify(list.slice(0,30)));
+  renderRecentlyWatched();
   renderProfileCollections();
 }
 function toggleWatchLater(movie) {
@@ -576,6 +606,16 @@ function renderRails() {
     $('recommendRail').innerHTML = '<div class="empty">Каталог пока пуст.</div>';
   } else renderRecommendations();
 }
+
+function renderRecentlyWatched() {
+  const rail=$('recentlyWatchedRail');
+  if(!rail)return;
+  const history=watchHistory().slice(0,10);
+  rail.innerHTML='';
+  history.forEach(movie=>rail.appendChild(railCard(movie)));
+  if(!history.length) rail.innerHTML='<div class="empty">Открывай фильмы — последние просмотренные появятся здесь.</div>';
+}
+
 function renderRecommendations() {
   const rail=$('recommendRail');
   if(!rail)return;
@@ -618,6 +658,7 @@ async function loadSources() {
 
 async function loadCatalog() {
   if(!initData) return;
+  const requestVersion=++catalogRequestVersion;
 
   const grid = $('catalogGrid');
   grid.innerHTML = '<div class="empty">Загружаем фильмы...</div>';
@@ -631,6 +672,7 @@ async function loadCatalog() {
     if(g) p.set('genre',g);
 
     const data = await api('/api/catalog?'+p);
+    if(requestVersion!==catalogRequestVersion) return;
     movies = data.movies || [];
 
     const genres = data.genres || [];
@@ -656,6 +698,7 @@ async function loadCatalog() {
     $('catalogEmpty').classList.toggle('hidden',movies.length > 0);
     if(!q && !g) renderRails();
   } catch(e) {
+    if(requestVersion!==catalogRequestVersion) return;
     grid.innerHTML = '';
     $('catalogEmpty').classList.remove('hidden');
     $('catalogEmpty').textContent = e.message;
@@ -665,23 +708,32 @@ async function loadCatalog() {
 async function loadFederatedSearch(query) {
   const section=$('externalSearchSection');
   const grid=$('externalSearchResults');
-  const normalized=query.trim().toLocaleLowerCase('ru').replace(/ё/g,'е');
-  if(!query || query.length<3) {
+  const normalized=String(query||'').trim().toLocaleLowerCase('ru').replace(/ё/g,'е');
+  if(!normalized || normalized.length<3) {
+    federatedSearchVersion++;
+    pendingFederatedQuery='';
     section.classList.add('hidden');
     grid.innerHTML='';
-    $('externalSearchSuggestions').innerHTML='';
+    $('externalSearchSuggestions').textContent='';
     lastFederatedQuery='';
     return;
   }
-  // Do not spend Google quota on duplicate taps or concurrent requests for the same query.
-  if(federatedSearchInFlight || normalized===lastFederatedQuery) return;
+  // Keep only the newest query while one provider request is in flight.
+  if(federatedSearchInFlight) {
+    pendingFederatedQuery = normalized===lastFederatedQuery ? '' : query;
+    federatedSearchVersion++;
+    return;
+  }
+  if(normalized===lastFederatedQuery) return;
   lastFederatedQuery=normalized;
   federatedSearchInFlight=true;
+  const requestVersion=++federatedSearchVersion;
   section.classList.remove('hidden');
-  grid.innerHTML='<div class="empty">Ищем в подключённых источниках...</div>';
+  grid.innerHTML='<div class="empty">Ищем фильмы в подключённых источниках…</div>';
   $('externalSearchStatus').textContent='';
   try {
     const data=await api('/api/search?q='+encodeURIComponent(query));
+    if(requestVersion!==federatedSearchVersion) return;
     const results=data.results||[];
     $('externalSearchSuggestions').textContent=data.suggestions||'';
     $('externalSearchCount').textContent=results.length+' результатов';
@@ -691,52 +743,34 @@ async function loadFederatedSearch(query) {
       const el=document.createElement('article');
       el.className='movie-card';
       el.appendChild(posterNode(movie));
-      const info=document.createElement('div');
-      info.className='movie-info';
-      const title=document.createElement('div');
-      title.className='movie-title';
-      title.textContent=movie.title;
-      const meta=document.createElement('div');
-      meta.className='movie-genre';
-      meta.textContent=(movie.year?movie.year+' · ':'')+movie.source;
-      const desc=document.createElement('div');
-      desc.className='movie-desc';
-      desc.textContent=movie.description||'Найдено во внешнем каталоге.';
-      const actions=document.createElement('div');
-      actions.className='movie-actions';
-      const play=document.createElement('button');
-      play.textContent=movie.playable==='external'?'↗ Открыть страницу':'▶ Смотреть';
+      const info=document.createElement('div'); info.className='movie-info';
+      const title=document.createElement('div'); title.className='movie-title'; title.textContent=movie.title;
+      const meta=document.createElement('div'); meta.className='movie-genre'; meta.textContent=(movie.year?movie.year+' · ':'')+movie.source;
+      const desc=document.createElement('div'); desc.className='movie-desc'; desc.textContent=movie.description||'Найдено во внешнем каталоге.';
+      const actions=document.createElement('div'); actions.className='movie-actions';
+      const play=document.createElement('button'); play.textContent=movie.playable==='external'?'↗ Открыть страницу':'▶ Смотреть';
       play.onclick=()=>{
-        if(movie.playable==='external') {
-          if(tg?.openLink) tg.openLink(movie.url);
-          else window.open(movie.url,'_blank','noopener,noreferrer');
-        } else watchMovie(movie);
+        if(movie.playable==='external') { if(tg?.openLink) tg.openLink(movie.url); else window.open(movie.url,'_blank','noopener,noreferrer'); }
+        else watchMovie(movie);
       };
-      const source=document.createElement('button');
-      source.className='secondary';
-      source.textContent='Источник ↗';
-      source.onclick=()=>{
-        if(tg?.openLink) tg.openLink(movie.source_url);
-        else window.open(movie.source_url,'_blank','noopener,noreferrer');
-      };
-      if(movie.playable==='external') actions.append(play);
-      else actions.append(play,source);
-      const later=document.createElement('button');
-      later.className='secondary';
+      const later=document.createElement('button'); later.className='secondary';
       later.textContent=watchLaterItems().some(x=>x.url===movie.url)?'✓ Сохранено':'＋ Позже';
       later.onclick=()=>toggleWatchLater(movie);
-      actions.append(later);
-      info.append(title,meta,desc,actions);
-      el.appendChild(info);
-      grid.appendChild(el);
+      actions.append(play,later);
+      info.append(title,meta,desc,actions); el.appendChild(info); grid.appendChild(el);
     });
-    if(!results.length) grid.innerHTML='<div class="empty">В подключённых источниках ничего не найдено.</div>';
-    if(data.errors?.length) $('externalSearchStatus').textContent='Некоторые источники временно не ответили: '+data.errors.join(', ');
+    if(!results.length) grid.innerHTML='<div class="empty">Подходящих страниц фильмов не найдено. Попробуй оригинальное название или год выпуска.</div>';
+    if(data.errors?.length) $('externalSearchStatus').textContent='Внешний поиск временно недоступен. Каталог G4films продолжает работать.';
   } catch(e) {
-    lastFederatedQuery='';
-    grid.innerHTML='<div class="empty">Поиск источников недоступен: '+e.message+'</div>';
+    if(requestVersion===federatedSearchVersion) {
+      lastFederatedQuery='';
+      grid.innerHTML='<div class="empty">Не удалось выполнить внешний поиск. Попробуй ещё раз позже.</div>';
+    }
   } finally {
     federatedSearchInFlight=false;
+    const next=pendingFederatedQuery;
+    pendingFederatedQuery='';
+    if(next && next.toLocaleLowerCase('ru').replace(/ё/g,'е')!==normalized) loadFederatedSearch(next);
   }
 }
 
