@@ -19,6 +19,19 @@ jobs:
           node-version: "22"
       - name: Check Python syntax
         run: python -m py_compile main.py sources.py
+      - name: Smoke-test API health and authentication guard
+        run: |
+          python - <<'PY'
+          import main
+
+          client = main.app.test_client()
+          health = client.get("/health")
+          assert health.status_code == 200, health.status_code
+          assert health.get_json() == {"status": "ok", "app": "G4films"}
+          protected = client.get("/api/rooms")
+          assert protected.status_code == 401, protected.status_code
+          print("API health and Telegram authentication guard passed")
+          PY
       - name: Extract and check browser JavaScript
         run: |
           python - <<'PY'
