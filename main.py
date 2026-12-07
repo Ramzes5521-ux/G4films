@@ -16,6 +16,7 @@ from urllib.parse import parse_qsl, urlparse
 
 from flask import Flask, request, jsonify
 from flask_cors import CORS
+from waitress import serve
 
 from sources import register_source_routes
 
@@ -106,6 +107,8 @@ def db_conn():
     conn.row_factory = sqlite3.Row
     conn.execute('PRAGMA foreign_keys=ON')
     conn.execute('PRAGMA busy_timeout=30000')
+    conn.execute('PRAGMA synchronous=NORMAL')
+    conn.execute('PRAGMA temp_store=MEMORY')
 
     try:
         with conn:
@@ -191,6 +194,12 @@ def init_db():
 
         CREATE INDEX IF NOT EXISTS idx_catalog_title
         ON catalog(title);
+
+        CREATE INDEX IF NOT EXISTS idx_friendships_user2
+        ON friendships(user2, created DESC);
+
+        CREATE INDEX IF NOT EXISTS idx_rooms_public_updated
+        ON rooms(private, closed, updated DESC);
         ''')
 
         migrations = {
@@ -1649,12 +1658,15 @@ def main():
         PORT
     )
 
-    app.run(
+    # Waitress is a production WSGI server; unlike Flask's dev server it
+    # handles concurrent API requests reliably without spawning extra bot pollers.
+    serve(
+        app,
         host='0.0.0.0',
         port=PORT,
-        debug=False,
-        threaded=True,
-        use_reloader=False
+        threads=8,
+        connection_limit=100,
+        channel_timeout=30
     )
 
 
