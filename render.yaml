@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: G4films
+    runtime: python
+    plan: 0.5c-512mb
+    region: oregon
+    branch: main
+    repo: https://github.com/Ramzes5521-ux/G4films
+    buildCommand: pip install -r requirements.txt
+    startCommand: python main.py
+    autoDeployTrigger: off
+    healthCheckPath: /health
+    disk:
+      name: g4films-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: DATABASE_PATH
+        value: /var/data/g4films.db
