@@ -96,7 +96,7 @@ input:focus,textarea:focus,select:focus{border-color:#a47aff}
 .room-chat .messages{height:auto;flex:1;min-height:0;overflow-y:auto}
 .room-chat-compose{display:flex;align-items:center;gap:7px}
 .room-chat-compose input{min-width:0;flex:1;margin:0;padding:11px 12px;font-size:12px}
-.room-chat-compose button{flex:0 0 42px;padding:10px 0;border-radius:12px}
+.room-chat-compose button{flex:0 0 42px;padding:10px 0;border-radius:12px}.room-chat-compose button:disabled{opacity:.55;cursor:wait}
 @media(max-width:700px){
  .watch-stage:fullscreen,.watch-stage.player-fullscreen-fallback{grid-template-columns:minmax(0,1fr) minmax(190px,32vw)}
  .room-chat{padding:9px;gap:7px}
@@ -1579,7 +1579,7 @@ $('chatMessages').addEventListener('scroll',()=>{
   if(box.scrollHeight-box.scrollTop-box.clientHeight<45)$('chatPresence').textContent='Сообщения участников';
 });
 $('chatInput').addEventListener('keydown',e=>{
-  if(e.key === 'Enter' && !e.shiftKey) {
+  if(e.key === 'Enter') {
     e.preventDefault();
     sendChat();
   }
