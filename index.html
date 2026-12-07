@@ -417,6 +417,7 @@ let catalogRequestVersion = 0;
 let movies = [];
 let previousPage = 'home';
 let roomSuggestionsBusy = false;
+let roomSuggestionsRefreshPending = false;
 let chatSending = false;
 let friendsCache = [];
 
@@ -441,18 +442,28 @@ async function api(path,method='GET',data=null) {
   if(key && apiGetInflight.has(key)) return apiGetInflight.get(key);
 
   const request=(async()=>{
+    const controller = new AbortController();
+    const timeoutId = setTimeout(()=>controller.abort(),20000);
     const opt = {
       method:verb,
-      headers: {'X-Telegram-Init-Data':initData}
+      headers: {'X-Telegram-Init-Data':initData},
+      signal: controller.signal
     };
     if(data !== null) {
       opt.headers['Content-Type'] = 'application/json';
       opt.body = JSON.stringify(data);
     }
-    const r = await fetch(API+path,opt);
-    const j = await r.json().catch(()=>({}));
-    if(!r.ok) throw Error(j.error || ('Ошибка сервера '+r.status));
-    return j;
+    try {
+      const r = await fetch(API+path,opt);
+      const j = await r.json().catch(()=>({}));
+      if(!r.ok) throw Error(j.error || ('Ошибка сервера '+r.status));
+      return j;
+    } catch(e) {
+      if(e.name === 'AbortError') throw Error('Сервер долго не отвечает. Проверь соединение и повтори.');
+      throw e;
+    } finally {
+      clearTimeout(timeoutId);
+    }
   })();
 
   if(key) apiGetInflight.set(key,request);
@@ -1070,6 +1081,7 @@ async function loadRooms() {
 
 async function enterRoom(code) {
   currentRoom = code;
+  roomSuggestionsRefreshPending = false;
   eventCursor = 0;
   $('chatMessages').innerHTML = '';
   $('chatPresence').textContent='Сообщения участников';
@@ -1504,7 +1516,11 @@ async function setMovie() {
 }
 
 async function loadRoomSuggestions() {
-  if(!currentRoom || roomSuggestionsBusy || !$('roomSuggestions')) return;
+  if(!currentRoom || !$('roomSuggestions')) return;
+  if(roomSuggestionsBusy) {
+    roomSuggestionsRefreshPending = true;
+    return;
+  }
   const roomAtStart = currentRoom;
   roomSuggestionsBusy = true;
   try {
@@ -1545,7 +1561,13 @@ async function loadRoomSuggestions() {
       card.append(actions);list.append(card);
     });
   } catch(e) { status(e.message); }
-  finally { roomSuggestionsBusy=false; }
+  finally {
+    roomSuggestionsBusy=false;
+    if(roomSuggestionsRefreshPending && currentRoom===roomAtStart) {
+      roomSuggestionsRefreshPending=false;
+      setTimeout(()=>loadRoomSuggestions(),0);
+    }
+  }
 }
 async function suggestRoomMovie() {
   if(!currentRoom) return status('Сначала войди в комнату.');
