@@ -1229,6 +1229,117 @@ def room_reaction(code):
     return jsonify({'sent': True})
 
 
+@app.get('/api/rooms/<code>/suggestions')
+def room_suggestions(code):
+    user, err = require_user()
+    if err:
+        return err
+
+    with db_conn() as db:
+        if not member(db, code, user['id']):
+            return fail('Нет доступа', 403)
+
+        rows = db.execute(
+            '''
+            SELECT user_id,type,data,created
+            FROM events
+            WHERE room=? AND type IN ('suggestion','vote')
+            ORDER BY id ASC
+            ''',
+            (code,)
+        ).fetchall()
+
+    suggestions = {}
+    votes = {}
+    for row in rows:
+        try:
+            data = json.loads(row['data'])
+        except Exception:
+            continue
+        if row['type'] == 'suggestion':
+            sid = str(data.get('id', ''))
+            if sid:
+                suggestions[sid] = {
+                    'id': sid,
+                    'title': str(data.get('title', ''))[:150],
+                    'url': str(data.get('url', ''))[:1000],
+                    'by': str(data.get('by', 'Участник'))[:80],
+                    'created': row['created']
+                }
+        elif row['type'] == 'vote':
+            sid = str(data.get('suggestion_id', ''))
+            if sid in suggestions:
+                votes.setdefault(sid, {})[int(row['user_id'])] = int(data.get('value', 0))
+
+    result = []
+    for sid, item in suggestions.items():
+        current_votes = votes.get(sid, {})
+        item['votes'] = sum(1 for value in current_votes.values() if value == 1)
+        item['my_vote'] = current_votes.get(int(user['id']), 0)
+        result.append(item)
+
+    result.sort(key=lambda item: (item['votes'], item['created']), reverse=True)
+    return jsonify(result[:50])
+
+
+@app.post('/api/rooms/<code>/suggestions')
+def add_room_suggestion(code):
+    user, err = require_user()
+    if err:
+        return err
+
+    data = body()
+    title = str(data.get('title', '')).strip()[:150]
+    url = str(data.get('url', '')).strip()[:1000]
+    if not title:
+        return fail('Укажи название фильма')
+    if url and not valid_url(url):
+        return fail('Ссылка должна начинаться с http:// или https://')
+
+    with db_conn() as db:
+        if not member(db, code, user['id']):
+            return fail('Нет доступа', 403)
+        sid = uuid.uuid4().hex[:12]
+        event(db, code, user['id'], 'suggestion', {
+            'id': sid,
+            'title': title,
+            'url': url,
+            'by': user.get('first_name', 'Участник')
+        })
+    return jsonify({'added': True, 'id': sid})
+
+
+@app.post('/api/rooms/<code>/vote')
+def vote_room_suggestion(code):
+    user, err = require_user()
+    if err:
+        return err
+
+    data = body()
+    sid = str(data.get('suggestion_id', '')).strip()[:20]
+    try:
+        value = int(data.get('value', 1))
+    except (TypeError, ValueError):
+        return fail('Некорректный голос')
+    if value not in (0, 1) or not sid:
+        return fail('Некорректный голос')
+
+    with db_conn() as db:
+        if not member(db, code, user['id']):
+            return fail('Нет доступа', 403)
+        exists = db.execute(
+            "SELECT 1 FROM events WHERE room=? AND type='suggestion' AND json_extract(data, '$.id')=? LIMIT 1",
+            (code, sid)
+        ).fetchone()
+        if not exists:
+            return fail('Предложение не найдено', 404)
+        event(db, code, user['id'], 'vote', {
+            'suggestion_id': sid,
+            'value': value
+        })
+    return jsonify({'saved': True})
+
+
 @app.post('/api/rooms/<code>/signal')
 def room_signal(code):
     user, err = require_user()
