@@ -852,8 +852,11 @@ async function loadFederatedSearch(query) {
       actions.append(play,later);
       info.append(title,meta,desc,actions); el.appendChild(info); grid.appendChild(el);
     });
-    if(!results.length) grid.innerHTML='<div class="empty">Подходящих страниц фильмов не найдено. Попробуй оригинальное название или год выпуска.</div>';
-    if(data.errors?.length) $('externalSearchStatus').textContent='Внешний поиск временно недоступен. Каталог G4films продолжает работать.';
+    const searchErrors=Array.isArray(data.errors)?data.errors:[];
+    if(!results.length) grid.innerHTML=searchErrors.length
+      ? '<div class="empty">Внешний поиск сейчас недоступен. Каталог G4films продолжает работать — попробуй позже.</div>'
+      : '<div class="empty">Подходящих страниц фильмов не найдено. Попробуй оригинальное название или год выпуска.</div>';
+    if(searchErrors.length) $('externalSearchStatus').textContent=searchErrors.join(' ');
   } catch(e) {
     if(requestVersion===federatedSearchVersion) {
       lastFederatedQuery='';
@@ -1317,7 +1320,7 @@ function mountYoutubePlayer() {
 
 function postRutube(type,data={}) {
   if(!rutubeFrame?.contentWindow)return;
-  rutubeFrame.contentWindow.postMessage(JSON.stringify({type,data}),'*');
+  rutubeFrame.contentWindow.postMessage(JSON.stringify({type,data}),'https://rutube.ru');
 }
 
 
