@@ -1,5 +1,6 @@
 """Google-grounded movie search routes for G4films."""
 import json
+import os
 import re
 import urllib.parse
 import urllib.request
@@ -31,6 +32,7 @@ NOTICE = "Поиск фильмов выполняется через Google Sea
 _SEARCH_CACHE = {}
 _SEARCH_CACHE_LOCK = threading.Lock()
 _SEARCH_CACHE_TTL = 600
+_SEARCH_COOLDOWN_SECONDS = 1800
 _SEARCH_INFLIGHT = {}
 _SEARCH_COOLDOWN_UNTIL = 0
 
@@ -204,8 +206,8 @@ def register_source_routes(app, require_user):
             if now < _SEARCH_COOLDOWN_UNTIL:
                 return jsonify({
                     "results": [],
-                    "errors": ["Google Search временно приостановлен из-за лимита квоты"],
-                    "suggestions": "Каталог G4films продолжает работать. Попробуй внешний поиск позже."
+                    "errors": ["Поиск Google временно ограничен квотой. Попробуй позже."],
+                    "suggestions": "Каталог G4films продолжает работать. Внутренний каталог доступен."
                 })
             wait_event = _SEARCH_INFLIGHT.get(cache_key)
             is_owner = wait_event is None
@@ -227,31 +229,36 @@ def register_source_routes(app, require_user):
         results = []
         errors = []
         suggestions = ""
-        try:
-            google_results, suggestions = search_google_movies(" ".join(meaningful_terms))
-            results.extend(google_results)
-        except urllib.error.HTTPError as exc:
+        if not os.getenv("GEMINI_API_KEY", "").strip():
+            errors.append("Внешний поиск не настроен: отсутствует API-ключ.")
+        else:
             try:
-                raw_error = exc.read(2000).decode("utf-8", "replace")
+                google_results, suggestions = search_google_movies(" ".join(meaningful_terms))
+                results.extend(google_results)
+            except urllib.error.HTTPError as exc:
                 try:
-                    parsed_error = json.loads(raw_error)
-                    provider_message = str(
-                        (parsed_error.get("error") or {}).get("message") or raw_error
-                    )[:500]
+                    raw_error = exc.read(2000).decode("utf-8", "replace")
+                    try:
+                        parsed_error = json.loads(raw_error)
+                        provider_message = str(
+                            (parsed_error.get("error") or {}).get("message") or raw_error
+                        )[:500]
+                    except Exception:
+                        provider_message = raw_error[:500]
                 except Exception:
-                    provider_message = raw_error[:500]
-            except Exception:
-                provider_message = "response body unavailable"
-            app.logger.warning(
-                "Google movie search HTTP %s: %s", exc.code, provider_message
-            )
-            errors.append("Google Search (HTTP " + str(exc.code) + ")")
-            if exc.code == 429:
-                with _SEARCH_CACHE_LOCK:
-                    _SEARCH_COOLDOWN_UNTIL = time.time() + 600
-        except Exception as exc:
-            app.logger.warning("Google movie search failed: %s", type(exc).__name__)
-            errors.append("Google Search")
+                    provider_message = "response body unavailable"
+                app.logger.warning(
+                    "Google movie search HTTP %s: %s", exc.code, provider_message
+                )
+                if exc.code == 429:
+                    errors.append("Поиск Google временно ограничен квотой. Попробуй позже.")
+                    with _SEARCH_CACHE_LOCK:
+                        _SEARCH_COOLDOWN_UNTIL = time.time() + _SEARCH_COOLDOWN_SECONDS
+                else:
+                    errors.append("Внешний поиск временно недоступен.")
+            except Exception as exc:
+                app.logger.warning("Google movie search failed: %s", type(exc).__name__)
+                errors.append("Внешний поиск временно недоступен.")
 
         unique = []
         seen = set()
