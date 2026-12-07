@@ -19,6 +19,8 @@ jobs:
           node-version: "22"
       - name: Check Python syntax
         run: python -m py_compile main.py sources.py
+      - name: Install application dependencies
+        run: pip install -r requirements.txt
       - name: Smoke-test API health and authentication guard
         run: |
           python - <<'PY'
