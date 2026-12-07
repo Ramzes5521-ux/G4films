@@ -111,7 +111,7 @@ input:focus,textarea:focus,select:focus{border-color:#a47aff}
 
 #youtubeBox{width:100%;height:100%;aspect-ratio:16/9;background:#000;overflow:hidden}
 #youtubeBox iframe{width:100%;height:100%;border:0}
-.search-row{gap:8px;margin:8px 0 10px}.search-row input{flex:1;min-width:0;margin:0;height:48px}.search-submit{flex:0 0 50px;height:48px;padding:0;font-size:28px;line-height:1;border-radius:14px;box-shadow:0 8px 22px #8c55ff22}.search-google{flex:0 0 auto;height:48px;padding:0 12px;border-radius:14px;background:#fff;color:#252525;border:1px solid #dadce0;font-weight:700;white-space:nowrap}.sources-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}.source-card{border:1px solid var(--line);border-radius:14px;padding:12px;background:#17142b}.source-card b{display:block;font-size:12px;margin-bottom:6px}.source-card p{color:var(--muted);font-size:11px;line-height:1.45;margin:0 0 9px}.source-card a{display:inline-block;color:#d9c2ff;font-size:11px;font-weight:800;text-decoration:none;padding:8px 10px;border:1px solid #8e69cb66;border-radius:10px}@media(max-width:360px){.sources-grid{grid-template-columns:1fr}}
+.search-row{gap:8px;margin:8px 0 10px}.catalog-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.profile-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.stat-tile{padding:12px;border:1px solid var(--line);border-radius:14px;background:#171426;text-align:center}.stat-tile b{display:block;font-size:20px}.stat-tile span{font-size:10px;color:var(--muted)}.profile-section{margin-top:14px}.profile-section h3{font-size:15px;margin:0 0 10px}.quick-moods{display:flex;gap:7px;overflow-x:auto;padding:2px 0 8px}.quick-moods button{white-space:nowrap;padding:9px 12px;font-size:11px}.movie-actions button[data-later]{min-width:36px}.movie-actions button[data-later].saved{color:#d9b8ff;border-color:#a47aff}.search-row input{flex:1;min-width:0;margin:0;height:48px}.search-submit{flex:0 0 50px;height:48px;padding:0;font-size:28px;line-height:1;border-radius:14px;box-shadow:0 8px 22px #8c55ff22}.search-google{flex:0 0 auto;height:48px;padding:0 12px;border-radius:14px;background:#fff;color:#252525;border:1px solid #dadce0;font-weight:700;white-space:nowrap}.sources-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}.source-card{border:1px solid var(--line);border-radius:14px;padding:12px;background:#17142b}.source-card b{display:block;font-size:12px;margin-bottom:6px}.source-card p{color:var(--muted);font-size:11px;line-height:1.45;margin:0 0 9px}.source-card a{display:inline-block;color:#d9c2ff;font-size:11px;font-weight:800;text-decoration:none;padding:8px 10px;border:1px solid #8e69cb66;border-radius:10px}@media(max-width:360px){.sources-grid{grid-template-columns:1fr}}
 .player-caption{padding:12px 14px;background:#151321;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .player-caption strong{font-size:13px}.player-caption span{font-size:10px;color:var(--muted)}
 .add-media-actions{display:flex;justify-content:center;margin:14px 0}
@@ -172,7 +172,7 @@ input:focus,textarea:focus,select:focus{border-color:#a47aff}
       <button type="button" class="search-submit" onclick="runSearch()" aria-label="Найти фильм" title="Найти фильм">⌕</button>
       <button type="button" class="search-google" onclick="searchGoogle()" title="Искать это название в Google">Google ↗</button>
     </div>
-    <select id="genreFilter" onchange="loadCatalog()"><option value="">Все жанры</option></select>
+    <div class="catalog-tools"><select id="genreFilter" onchange="loadCatalog()"><option value="">Все жанры</option></select><select id="catalogSort" onchange="loadCatalog()" aria-label="Сортировка"><option value="new">Сначала новые</option><option value="title">По названию</option></select></div><div class="quick-moods"><button class="secondary" onclick="setMood('комедия')">😂 Комедии</button><button class="secondary" onclick="setMood('драма')">🎭 Драмы</button><button class="secondary" onclick="setMood('боевик')">💥 Боевики</button><button class="secondary" onclick="setMood('документальный')">🎥 Документальные</button><button class="secondary" onclick="setMood('')">Все</button></div>
     <div id="catalogGrid" class="grid" style="margin-top:14px"></div>
     <div id="externalSearchSection" class="section hidden"><div class="section-head"><h2>🌐 Найдено в источниках</h2><span class="hint" id="externalSearchCount"></span></div><div id="externalSearchSuggestions" class="small"></div><div id="externalSearchResults" class="grid"></div><div id="externalSearchStatus" class="small"></div></div>
     <div id="catalogEmpty" class="empty hidden">Каталог пока пуст.</div>
@@ -256,7 +256,7 @@ input:focus,textarea:focus,select:focus{border-color:#a47aff}
 
   <section id="profilePage" class="hidden">
     <div class="panel"><div class="profile-line"><div class="profile-avatar">👤</div><div><h2 id="profileName">Профиль</h2><div class="small" id="profileUsername">Участник G4films</div></div></div></div>
-    <div class="panel"><h2>♡ Избранное</h2><div id="favoritesGrid" class="grid"></div><div id="favoritesEmpty" class="empty">Здесь будут сохранённые видео.</div></div>
+    <div class="panel"><h2>Моя статистика</h2><div class="profile-stats"><div class="stat-tile"><b id="statWatched">0</b><span>Просмотрено</span></div><div class="stat-tile"><b id="statFavorites">0</b><span>Избранное</span></div><div class="stat-tile"><b id="statLater">0</b><span>Посмотреть позже</span></div></div><button class="secondary" style="width:100%;margin-top:12px" onclick="inviteFriends()">Пригласить друзей ↗</button></div><div class="panel profile-section"><h3>▶ Продолжить просмотр</h3><div id="continueGrid" class="grid"></div><div id="continueEmpty" class="empty">Здесь появятся фильмы, которые ты открывал.</div></div><div class="panel profile-section"><h3>♡ Избранное</h3><div id="favoritesGrid" class="grid"></div><div id="favoritesEmpty" class="empty">Здесь будут сохранённые видео.</div></div><div class="panel profile-section"><h3>＋ Посмотреть позже</h3><div id="laterGrid" class="grid"></div><div id="laterEmpty" class="empty">Сохраняй фильмы, чтобы вернуться к ним позже.</div></div>
     <div id="adminPanel" class="panel hidden">
       <h2>⚙ Управление каталогом <span class="badge">ADMIN</span></h2>
       <input id="filmTitle" maxlength="150" placeholder="Название фильма"><input id="filmGenre" maxlength="60" placeholder="Жанр">
@@ -358,7 +358,7 @@ function go(page) {
   });
 
   if(page === 'rooms') loadRooms();
-  if(page === 'profile') renderFavorites();
+  if(page === 'profile') { renderFavorites(); renderProfileCollections(); }
   if(page === 'catalog') loadCatalog();
   if(page === 'chat' && !currentRoom) {
     status('Сначала войди в комнату, чтобы пользоваться чатом.');
@@ -369,6 +369,42 @@ function go(page) {
 
 function closeAtodo() {
   go(previousPage || 'home');
+}
+
+function readStore(key) {
+  try { const value=JSON.parse(localStorage.getItem(key)||'[]'); return Array.isArray(value)?value:[]; }
+  catch(e) { return []; }
+}
+function watchLaterItems() { return readStore('g4f_later'); }
+function watchHistory() { return readStore('g4f_history'); }
+function rememberMovie(movie) {
+  if(!movie || !movie.url) return;
+  const list=watchHistory().filter(x=>x.url!==movie.url);
+  list.unshift({...movie,watchedAt:Date.now()});
+  localStorage.setItem('g4f_history',JSON.stringify(list.slice(0,30)));
+  renderProfileCollections();
+}
+function toggleWatchLater(movie) {
+  const list=watchLaterItems();
+  const exists=list.some(x=>x.url===movie.url);
+  const next=exists?list.filter(x=>x.url!==movie.url):[{...movie,savedAt:Date.now()},...list].slice(0,100);
+  localStorage.setItem('g4f_later',JSON.stringify(next));
+  renderProfileCollections();
+  loadCatalog();
+}
+function setMood(value) {
+  $('genreFilter').value='';
+  if(value) {
+    const option=[...$('genreFilter').options].find(o=>o.value.toLowerCase().includes(value));
+    if(option) $('genreFilter').value=option.value;
+    else $('catalogSearch').value=value;
+  } else $('catalogSearch').value='';
+  runSearch();
+}
+function inviteFriends() {
+  const share='https://t.me/share/url?url='+encodeURIComponent('https://t.me/G4filmsBot')+'&text='+encodeURIComponent('Давай смотреть фильмы вместе в G4films 🍿');
+  if(tg?.openTelegramLink) tg.openTelegramLink(share);
+  else window.open(share,'_blank','noopener,noreferrer');
 }
 
 function favoriteIds() {
@@ -422,12 +458,14 @@ function card(movie) {
     <div class="movie-actions">
       <button data-watch>▶ Смотреть</button>
       <button class="secondary" data-fav>${favoriteIds().includes(movie.id)?'♥':'♡'}</button>
+      <button class="secondary ${watchLaterItems().some(x=>x.url===movie.url)?'saved':''}" data-later title="Посмотреть позже">${watchLaterItems().some(x=>x.url===movie.url)?'✓':'＋'}</button>
     </div>
     ${isAdmin?'<div class="movie-actions"><button class="secondary" data-edit>Изменить</button><button class="danger" data-delete>Удалить</button></div>':''}
   `;
 
   info.querySelector('[data-watch]').onclick = ()=>watchMovie(movie);
   info.querySelector('[data-fav]').onclick = ()=>toggleFavorite(movie.id);
+  info.querySelector('[data-later]').onclick = ()=>toggleWatchLater(movie);
 
   if(isAdmin) {
     info.querySelector('[data-edit]').onclick = ()=>editFilm(movie);
@@ -527,6 +565,8 @@ async function loadCatalog() {
     });
 
     sel.value = genres.includes(old) ? old : '';
+    const sort=$('catalogSort')?.value||'new';
+    if(sort==='title') movies.sort((a,b)=>String(a.title).localeCompare(String(b.title),'ru'));
     $('catalogCount').textContent = movies.length+' фильмов';
 
     grid.innerHTML = '';
@@ -556,7 +596,7 @@ async function loadFederatedSearch(query) {
   try {
     const data=await api('/api/search?q='+encodeURIComponent(query));
     const results=data.results||[];
-    $('externalSearchSuggestions').innerHTML=data.suggestions||'';
+    $('externalSearchSuggestions').textContent=data.suggestions||'';
     $('externalSearchCount').textContent=results.length+' результатов';
     grid.innerHTML='';
     results.forEach(item=>{
@@ -594,6 +634,11 @@ async function loadFederatedSearch(query) {
       };
       if(movie.playable==='external') actions.append(play);
       else actions.append(play,source);
+      const later=document.createElement('button');
+      later.className='secondary';
+      later.textContent=watchLaterItems().some(x=>x.url===movie.url)?'✓ Сохранено':'＋ Позже';
+      later.onclick=()=>toggleWatchLater(movie);
+      actions.append(later);
       info.append(title,meta,desc,actions);
       el.appendChild(info);
       grid.appendChild(el);
@@ -626,6 +671,7 @@ function searchGoogle() {
 }
 
 function watchMovie(movie) {
+  rememberMovie(movie);
   $('movieUrl').value = movie.url || '';
   if(currentRoom) {
     if(Number(me?.id) !== roomOwnerId) return status('Выбрать видео может только ведущий комнаты.');
@@ -1157,17 +1203,6 @@ function loadMovie(url) {
   }
   let parsedUrl=null;
   try { parsedUrl=new URL(url); } catch(e) {}
-  if(parsedUrl && parsedUrl.hostname.toLowerCase().endsWith('archive.org') && parsedUrl.pathname.startsWith('/embed/')) {
-    const f=document.createElement('iframe');
-    f.title='Internet Archive video player';
-    f.allow='autoplay; fullscreen; picture-in-picture';
-    f.allowFullscreen=true;
-    f.src=url;
-    $('youtubeBox').appendChild(f);
-    videoSync=false;
-    $('syncBadge').textContent='● Внешний плеер';
-    return;
-  }
   const rid=rutubeId(url);
   if(rid) {
     const f=document.createElement('iframe');
@@ -1410,10 +1445,24 @@ setInterval(()=>{
 function renderFavorites() {
   const ids = favoriteIds();
   const arr = movies.filter(m=>ids.includes(m.id));
-
   $('favoritesGrid').innerHTML = '';
   arr.forEach(m=>$('favoritesGrid').appendChild(card(m)));
   $('favoritesEmpty').classList.toggle('hidden',arr.length > 0);
+}
+function renderProfileCollections() {
+  const history=watchHistory(), later=watchLaterItems(), fav=favoriteIds();
+  const byUrl=new Map(movies.map(m=>[m.url,m]));
+  const recent=history.map(x=>byUrl.get(x.url)||x).slice(0,8);
+  const saved=later.map(x=>byUrl.get(x.url)||x).slice(0,30);
+  $('continueGrid').innerHTML='';
+  recent.forEach(m=>$('continueGrid').appendChild(card(m)));
+  $('continueEmpty').classList.toggle('hidden',recent.length>0);
+  $('laterGrid').innerHTML='';
+  saved.forEach(m=>$('laterGrid').appendChild(card(m)));
+  $('laterEmpty').classList.toggle('hidden',saved.length>0);
+  $('statWatched').textContent=history.length;
+  $('statFavorites').textContent=fav.length;
+  $('statLater').textContent=later.length;
 }
 
 init();
