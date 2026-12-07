@@ -396,20 +396,35 @@ function esc(s) {
   }[c]));
 }
 
+const apiGetInflight = new Map();
+
 async function api(path,method='GET',data=null) {
   if(!initData) throw Error('Открой приложение внутри Telegram.');
-  const opt = {
-    method,
-    headers: {'X-Telegram-Init-Data':initData}
-  };
-  if(data !== null) {
-    opt.headers['Content-Type'] = 'application/json';
-    opt.body = JSON.stringify(data);
+  const verb=String(method||'GET').toUpperCase();
+  const key=verb==='GET' ? path : null;
+  if(key && apiGetInflight.has(key)) return apiGetInflight.get(key);
+
+  const request=(async()=>{
+    const opt = {
+      method:verb,
+      headers: {'X-Telegram-Init-Data':initData}
+    };
+    if(data !== null) {
+      opt.headers['Content-Type'] = 'application/json';
+      opt.body = JSON.stringify(data);
+    }
+    const r = await fetch(API+path,opt);
+    const j = await r.json().catch(()=>({}));
+    if(!r.ok) throw Error(j.error || ('Ошибка сервера '+r.status));
+    return j;
+  })();
+
+  if(key) apiGetInflight.set(key,request);
+  try {
+    return await request;
+  } finally {
+    if(key && apiGetInflight.get(key)===request) apiGetInflight.delete(key);
   }
-  const r = await fetch(API+path,opt);
-  const j = await r.json().catch(()=>({}));
-  if(!r.ok) throw Error(j.error || ('Ошибка сервера '+r.status));
-  return j;
 }
 
 function go(page) {
@@ -1029,7 +1044,7 @@ async function enterRoom(code) {
   await loadRoomSuggestions();
 
   if(pollTimer) clearInterval(pollTimer);
-  pollTimer = setInterval(()=>{if(!document.hidden)pollEvents();},900);
+  pollTimer = setInterval(()=>{if(!document.hidden)pollEvents();},1200);
   await pollEvents();
 }
 
