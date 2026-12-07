@@ -326,6 +326,8 @@ let rutubeReady = false;
 let rutubeState = {playing:false,position:0,ad:false};
 let editingFilmId = null;
 let searchTimer = null;
+let lastFederatedQuery = '';
+let federatedSearchInFlight = false;
 let movies = [];
 let previousPage = 'home';
 let roomSuggestionsBusy = false;
@@ -663,12 +665,18 @@ async function loadCatalog() {
 async function loadFederatedSearch(query) {
   const section=$('externalSearchSection');
   const grid=$('externalSearchResults');
-  if(!query || query.length<2) {
+  const normalized=query.trim().toLocaleLowerCase('ru').replace(/ё/g,'е');
+  if(!query || query.length<3) {
     section.classList.add('hidden');
     grid.innerHTML='';
     $('externalSearchSuggestions').innerHTML='';
+    lastFederatedQuery='';
     return;
   }
+  // Do not spend Google quota on duplicate taps or concurrent requests for the same query.
+  if(federatedSearchInFlight || normalized===lastFederatedQuery) return;
+  lastFederatedQuery=normalized;
+  federatedSearchInFlight=true;
   section.classList.remove('hidden');
   grid.innerHTML='<div class="empty">Ищем в подключённых источниках...</div>';
   $('externalSearchStatus').textContent='';
@@ -725,13 +733,17 @@ async function loadFederatedSearch(query) {
     if(!results.length) grid.innerHTML='<div class="empty">В подключённых источниках ничего не найдено.</div>';
     if(data.errors?.length) $('externalSearchStatus').textContent='Некоторые источники временно не ответили: '+data.errors.join(', ');
   } catch(e) {
+    lastFederatedQuery='';
     grid.innerHTML='<div class="empty">Поиск источников недоступен: '+e.message+'</div>';
+  } finally {
+    federatedSearchInFlight=false;
   }
 }
 
 function scheduleSearch() {
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(runSearch,500);
+  // Mobile typing is slower; wait until the user pauses before calling Google.
+  searchTimer = setTimeout(runSearch,1100);
 }
 
 function runSearch() {
