@@ -163,6 +163,10 @@ input:focus,textarea:focus,select:focus{border-color:#a47aff}
       <div class="section-head"><h2>Недавно добавлено</h2></div>
       <div id="newRail" class="rail"><div class="empty">Загружаем...</div></div>
     </div>
+    <div class="section">
+      <div class="section-head"><h2>✨ Подборка для тебя</h2></div>
+      <div id="recommendRail" class="rail"><div class="empty">Собираем рекомендации...</div></div>
+    </div>
   </section>
 
   <section id="catalogPage" class="hidden">
@@ -359,6 +363,7 @@ function go(page) {
 
   if(page === 'rooms') loadRooms();
   if(page === 'profile') { renderFavorites(); renderProfileCollections(); }
+  if(page === 'home') renderRecommendations();
   if(page === 'catalog') loadCatalog();
   if(page === 'chat' && !currentRoom) {
     status('Сначала войди в комнату, чтобы пользоваться чатом.');
@@ -397,7 +402,7 @@ function setMood(value) {
   if(value) {
     const option=[...$('genreFilter').options].find(o=>o.value.toLowerCase().includes(value));
     if(option) $('genreFilter').value=option.value;
-    else $('catalogSearch').value=value;
+    else { status('В каталоге пока нет такого жанра.'); return; }
   } else $('catalogSearch').value='';
   runSearch();
 }
@@ -421,6 +426,7 @@ function toggleFavorite(id) {
   localStorage.setItem('g4f_favs',JSON.stringify(a));
   renderRails();
   renderFavorites();
+  renderProfileCollections();
   loadCatalog();
 }
 
@@ -505,7 +511,20 @@ function renderRails() {
   if(!movies.length) {
     $('popularRail').innerHTML = '<div class="empty">Добавь фильмы через админ-панель.</div>';
     $('newRail').innerHTML = '<div class="empty">Каталог пока пуст.</div>';
-  }
+    $('recommendRail').innerHTML = '<div class="empty">Каталог пока пуст.</div>';
+  } else renderRecommendations();
+}
+function renderRecommendations() {
+  const rail=$('recommendRail');
+  if(!rail)return;
+  const history=watchHistory(), favs=favoriteIds();
+  const liked=movies.filter(m=>favs.includes(m.id)||history.some(x=>x.url===m.url));
+  const genre=liked.map(m=>m.genre).find(Boolean);
+  const picks=movies.filter(m=>!liked.some(x=>x.url===m.url)&&(!genre||m.genre===genre)).slice(0,12);
+  const fallback=picks.length?picks:movies.filter(m=>!liked.some(x=>x.url===m.url)).slice(0,12);
+  rail.innerHTML='';
+  fallback.forEach(m=>rail.appendChild(railCard(m)));
+  if(!fallback.length)rail.innerHTML='<div class="empty">Добавь фильмы в каталог, и здесь появятся рекомендации.</div>';
 }
 
 async function loadSources() {
