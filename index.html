@@ -156,6 +156,27 @@ input,select,textarea{background:#100f1b;border-color:rgba(190,166,255,.15);bord
 :focus-visible{outline:2px solid #b89aff;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 @media(max-width:390px){.app-shell{padding-left:11px;padding-right:11px}.hero{padding:22px 18px}.poster-card{flex-basis:112px}.nav-btn{min-width:50px}}
+
+/* Watch room UX refinement */
+.player-caption{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.player-caption>div{min-width:0;overflow:hidden}.player-caption strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:min(65vw,620px)}
+.player-caption-actions{display:flex;align-items:center;gap:7px;flex-shrink:0}
+.chat-toggle{display:none;padding:8px 11px;border:1px solid rgba(255,255,255,.2);background:rgba(38,32,55,.9);border-radius:11px;color:#fff;font-size:12px;box-shadow:none}
+.watch-stage:fullscreen .chat-toggle,.watch-stage.player-fullscreen-fallback .chat-toggle{display:inline-flex}
+.watch-stage.chat-collapsed:fullscreen,.watch-stage.chat-collapsed.player-fullscreen-fallback{grid-template-columns:minmax(0,1fr)}
+.watch-stage.chat-collapsed:fullscreen .room-chat,.watch-stage.chat-collapsed.player-fullscreen-fallback .room-chat{display:none}
+.watch-stage:fullscreen .room-chat,.watch-stage.player-fullscreen-fallback .room-chat{grid-column:2;grid-row:1;min-width:0}
+.watch-stage:fullscreen .player-caption,.watch-stage.player-fullscreen-fallback .player-caption{grid-column:1;grid-row:1}
+.room-chat .messages{overscroll-behavior:contain;scrollbar-width:thin}
+.room-chat .message{overflow-wrap:anywhere;animation:chat-pop .16s ease-out}
+@keyframes chat-pop{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:480px){
+ .watch-stage:fullscreen:not(.chat-collapsed),.watch-stage.player-fullscreen-fallback:not(.chat-collapsed){grid-template-columns:minmax(0,1fr) minmax(0,42vw)}
+ .watch-stage:fullscreen .player-caption,.watch-stage.player-fullscreen-fallback .player-caption{padding:10px}
+ .player-caption strong{max-width:42vw;font-size:12px}
+ .chat-toggle{padding:7px 8px;font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){.room-chat .message{animation:none}}
 </style>
 </head>
 
@@ -234,7 +255,7 @@ input,select,textarea{background:#100f1b;border-color:rgba(190,166,255,.15);bord
       <span class="badge" id="roomBadge">Не в комнате</span>
     </div>
     <div class="panel">
-      <div class="section-head"><div><div class="eyebrow">WATCH PARTY ROOM</div><h2 id="roomTitle">Твоя комната</h2></div><div class="row room-actions" style="gap:6px;justify-content:flex-end"><button class="secondary" onclick="copyInvite()">Пригласить ↗</button><button id="closeRoomButton" class="danger hidden" onclick="closeRoom()">Завершить</button><button class="ghost" onclick="leaveRoom()">Выйти</button></div></div>
+      <div class="section-head"><div><div class="eyebrow">WATCH PARTY ROOM</div><h2 id="roomTitle">Твоя комната</h2></div><div class="row room-actions" style="gap:6px;justify-content:flex-end"><button class="secondary" onclick="copyRoomCode()">Код комнаты</button><button class="secondary" onclick="copyInvite()">Пригласить ↗</button><button id="closeRoomButton" class="danger hidden" onclick="closeRoom()">Завершить</button><button class="ghost" onclick="leaveRoom()">Выйти</button></div></div>
       <div id="roomInfo" class="small">Создай комнату или присоединись к друзьям.</div>
       <div id="members" style="margin-top:9px"></div>
     </div>
@@ -261,7 +282,7 @@ input,select,textarea{background:#100f1b;border-color:rgba(190,166,255,.15);bord
         </div>
         <div id="youtubeBox"></div>
       </div>
-      <div class="player-caption"><div><strong id="nowPlaying">Выбери видео для просмотра</strong><br><span id="playerHint">Владелец комнаты управляет просмотром</span></div><span id="syncBadge">● Ожидание</span></div>
+      <div class="player-caption"><div><strong id="nowPlaying">Выбери видео для просмотра</strong><br><span id="playerHint">Владелец комнаты управляет просмотром</span></div><div class="player-caption-actions"><button id="chatToggle" class="chat-toggle" type="button" onclick="toggleRoomChat()">💬 Чат</button><span id="syncBadge">● Ожидание</span></div></div>
       <aside class="room-chat" id="roomChatPanel">
         <div class="room-chat-head"><div><strong>💬 Чат комнаты</strong><span id="chatPresence">Сообщения участников</span></div><span class="chat-live-dot"></span></div>
         <div class="reactions">
@@ -999,12 +1020,15 @@ async function enterRoom(code) {
   currentRoom = code;
   eventCursor = 0;
   $('chatMessages').innerHTML = '';
+  $('chatPresence').textContent='Сообщения участников';
+  $('watchStage').classList.remove('chat-collapsed');
+  $('chatToggle').textContent='💬 Чат';
   $('roomSuggestions').innerHTML = '<div class="empty">Загрузка предложений...</div>';
   await refreshRoom();
   await loadRoomSuggestions();
 
   if(pollTimer) clearInterval(pollTimer);
-  pollTimer = setInterval(pollEvents,500);
+  pollTimer = setInterval(()=>{if(!document.hidden)pollEvents();},900);
   await pollEvents();
 }
 
@@ -1142,6 +1166,9 @@ async function leaveRoom() {
   $('closeRoomButton').classList.add('hidden');
   $('members').innerHTML = '';
   $('chatMessages').innerHTML = '';
+  $('chatPresence').textContent='Сообщения участников';
+  $('watchStage').classList.remove('chat-collapsed');
+  $('chatToggle').textContent='💬 Чат';
   $('roomSuggestions').innerHTML = '<div class="empty">Войди в комнату, чтобы увидеть предложения.</div>';
 
   const v = $('video');
@@ -1485,21 +1512,49 @@ $('chatInput').addEventListener('keydown',e=>{
   if(e.key === 'Enter') sendChat();
 });
 
+
+function toggleRoomChat() {
+  const stage=$('watchStage');
+  if(!stage)return;
+  stage.classList.toggle('chat-collapsed');
+  const hidden=stage.classList.contains('chat-collapsed');
+  $('chatToggle').textContent=hidden?'💬 Показать чат':'✕ Скрыть чат';
+  if(!hidden) $('chatInput').focus({preventScroll:true});
+}
+async function copyRoomCode() {
+  if(!currentRoom)return status('Сначала войди в комнату.');
+  try {
+    if(navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(currentRoom);
+      status('Код комнаты скопирован.');
+    } else prompt('Код комнаты',currentRoom);
+  } catch(e) { prompt('Код комнаты',currentRoom); }
+}
+function appendRoomMessage(node) {
+  const box=$('chatMessages');
+  const nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<70;
+  box.appendChild(node);
+  while(box.children.length>120)box.removeChild(box.firstElementChild);
+  if(nearBottom)box.scrollTop=box.scrollHeight;
+  else {
+    const presence=$('chatPresence');
+    if(presence)presence.textContent='Есть новые сообщения';
+  }
+}
+
 function addMessage(name,message) {
   const d = document.createElement('div');
   d.className = 'message';
   const n = document.createElement('b'); n.textContent = name;
   const t = document.createElement('span'); t.textContent = message;
   d.append(n,t);
-  $('chatMessages').appendChild(d);
-  $('chatMessages').scrollTop = $('chatMessages').scrollHeight;
+  appendRoomMessage(d);
 }
 
 function addReaction(name,reaction) {
   const d=document.createElement('div'); d.className='message';
   d.textContent=name+' '+reaction;
-  $('chatMessages').appendChild(d);
-  $('chatMessages').scrollTop=$('chatMessages').scrollHeight;
+  appendRoomMessage(d);
 }
 
 async function sendReaction(reaction) {
@@ -1664,14 +1719,29 @@ async function reconcilePlayback() {
     playbackReconcileBusy=false;
   }
 }
-setInterval(reconcilePlayback,1000);
+setInterval(()=>{if(!document.hidden)reconcilePlayback();},2500);
 
 setInterval(()=>{
-  if(!currentRoom||Number(me?.id)!==roomOwnerId)return;
+  if(document.hidden||!currentRoom||Number(me?.id)!==roomOwnerId)return;
   if(direct(currentMovie)&&!$('video').paused)sendPlayback();
   if(ytPlayer&&ytPlayer.getPlayerState&&ytPlayer.getPlayerState()===YT.PlayerState.PLAYING)sendPlayback();
   if(rutubeFrame&&!rutubeState.ad&&rutubeState.playing)sendPlayback();
-},1000);
+},1500);
+
+
+// G4films player keyboard shortcuts; never intercept typing in form fields.
+document.addEventListener('keydown',e=>{
+  if(!currentMovie || $('watchPage').classList.contains('hidden'))return;
+  const tag=(e.target?.tagName||'').toLowerCase();
+  if(['input','textarea','select'].includes(tag)||e.target?.isContentEditable)return;
+  if(e.altKey||e.ctrlKey||e.metaKey)return;
+  const key=e.key.toLowerCase();
+  if(key===' '||key==='k') { e.preventDefault(); if(direct(currentMovie))togglePlayerPlayback(); }
+  else if(key==='arrowleft'&&direct(currentMovie)){e.preventDefault();seekPlayer(-10);}
+  else if(key==='arrowright'&&direct(currentMovie)){e.preventDefault();seekPlayer(10);}
+  else if(key==='m'&&direct(currentMovie)){e.preventDefault();togglePlayerMute();}
+  else if(key==='f'){e.preventDefault();togglePlayerFullscreen();}
+});
 
 function renderFavorites() {
   const ids = favoriteIds();
