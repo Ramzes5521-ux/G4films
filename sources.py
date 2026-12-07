@@ -228,7 +228,7 @@ def register_source_routes(app, require_user):
         errors = []
         suggestions = ""
         try:
-            google_results, suggestions = search_google_movies(query)
+            google_results, suggestions = search_google_movies(" ".join(meaningful_terms))
             results.extend(google_results)
         except urllib.error.HTTPError as exc:
             try:
