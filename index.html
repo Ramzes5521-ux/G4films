@@ -425,6 +425,19 @@ async function inviteFriends() {
     else window.open(share,'_blank','noopener,noreferrer');
   } catch(e) { status(e.message); }
 }
+async function inviteFriend(friend) {
+  try {
+    const invite=await api('/api/friends/invite','POST',{});
+    const friendName=friend.name||friend.username||'друг';
+    const message='Привет, '+friendName+'! Заходи в G4films — давай посмотрим фильм вместе 🍿 '+invite.url;
+    const username=String(friend.username||'').replace(/^@/,'');
+    const target=/^[A-Za-z0-9_]{5,32}$/.test(username)
+      ? 'https://t.me/'+username+'?text='+encodeURIComponent(message)
+      : 'https://t.me/share/url?url='+encodeURIComponent(invite.url)+'&text='+encodeURIComponent('Привет, '+friendName+'! Давай смотреть фильмы вместе в G4films 🍿');
+    if(tg?.openTelegramLink) tg.openTelegramLink(target);
+    else window.open(target,'_blank','noopener,noreferrer');
+  } catch(e) { status(e.message); }
+}
 async function loadFriends() {
   try {
     friendsCache=await api('/api/friends');
@@ -441,9 +454,11 @@ async function loadFriends() {
       const name=document.createElement('div');name.className='vote-title';name.textContent=friend.name||'Пользователь G4films';
       const username=document.createElement('div');username.className='vote-meta';username.textContent=friend.username?'@'+friend.username:'Участник G4films';
       info.append(name,username);
+      const actions=document.createElement('div');actions.className='vote-actions';
+      const invite=document.createElement('button');invite.textContent='＋ Позвать';invite.onclick=()=>inviteFriend(friend);
       const remove=document.createElement('button');remove.className='secondary';remove.textContent='Убрать';
       remove.onclick=async()=>{if(!confirm('Удалить пользователя из друзей?'))return;try{await api('/api/friends/remove','POST',{friend_id:friend.friend_id});await loadFriends();}catch(e){status(e.message);}};
-      top.append(info,remove);row.append(top);list.append(row);
+      actions.append(invite,remove);top.append(info,actions);row.append(top);list.append(row);
     });
   } catch(e) { status(e.message); }
 }
