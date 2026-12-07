@@ -313,6 +313,7 @@ let currentRoom = null;
 let eventCursor = 0;
 let pollTimer = null;
 let pollBusy = false;
+let roomReconnectBusy = false;
 let currentMovie = '';
 let videoSync = false;
 let roomOwnerId = null;
@@ -1504,6 +1505,37 @@ async function pollEvents() {
     pollBusy = false;
   }
 }
+
+
+async function reconnectRoomState() {
+  if(!currentRoom || roomReconnectBusy || !initData || !navigator.onLine) return;
+  roomReconnectBusy = true;
+  const roomAtStart = currentRoom;
+  try {
+    await api('/api/rooms/'+encodeURIComponent(roomAtStart));
+    if(currentRoom !== roomAtStart) return;
+    await refreshRoom();
+    await pollEvents();
+    await loadRoomSuggestions();
+    await reconcilePlayback();
+    if(currentRoom === roomAtStart) {
+      $('syncBadge').textContent = '● Соединение восстановлено';
+    }
+  } catch(e) {
+    console.log('room reconnect',e);
+    if(currentRoom === roomAtStart) $('syncBadge').textContent = '● Нет соединения';
+  } finally {
+    roomReconnectBusy = false;
+  }
+}
+
+window.addEventListener('online',reconnectRoomState);
+window.addEventListener('offline',()=>{
+  if(currentRoom) $('syncBadge').textContent = '● Нет соединения';
+});
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden) reconnectRoomState();
+});
 
 function applyPlayback(d) {
   if(videoSync)return;
