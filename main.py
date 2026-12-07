@@ -192,6 +192,9 @@ def init_db():
         CREATE INDEX IF NOT EXISTS idx_events_room_id
         ON events(room, id);
 
+        CREATE INDEX IF NOT EXISTS idx_events_room_type_id
+        ON events(room, type, id);
+
         CREATE INDEX IF NOT EXISTS idx_catalog_title
         ON catalog(title);
 
