@@ -111,7 +111,7 @@ input:focus,textarea:focus,select:focus{border-color:#a47aff}
 
 #youtubeBox{width:100%;height:100%;aspect-ratio:16/9;background:#000;overflow:hidden}
 #youtubeBox iframe{width:100%;height:100%;border:0}
-.search-row{gap:8px;margin:8px 0 10px}.search-row input{flex:1;min-width:0;margin:0;height:48px}.search-submit{flex:0 0 50px;height:48px;padding:0;font-size:28px;line-height:1;border-radius:14px;box-shadow:0 8px 22px #8c55ff22}.sources-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}.source-card{border:1px solid var(--line);border-radius:14px;padding:12px;background:#17142b}.source-card b{display:block;font-size:12px;margin-bottom:6px}.source-card p{color:var(--muted);font-size:11px;line-height:1.45;margin:0 0 9px}.source-card a{display:inline-block;color:#d9c2ff;font-size:11px;font-weight:800;text-decoration:none;padding:8px 10px;border:1px solid #8e69cb66;border-radius:10px}@media(max-width:360px){.sources-grid{grid-template-columns:1fr}}
+.search-row{gap:8px;margin:8px 0 10px}.search-row input{flex:1;min-width:0;margin:0;height:48px}.search-submit{flex:0 0 50px;height:48px;padding:0;font-size:28px;line-height:1;border-radius:14px;box-shadow:0 8px 22px #8c55ff22}.search-google{flex:0 0 auto;height:48px;padding:0 12px;border-radius:14px;background:#fff;color:#252525;border:1px solid #dadce0;font-weight:700;white-space:nowrap}.sources-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}.source-card{border:1px solid var(--line);border-radius:14px;padding:12px;background:#17142b}.source-card b{display:block;font-size:12px;margin-bottom:6px}.source-card p{color:var(--muted);font-size:11px;line-height:1.45;margin:0 0 9px}.source-card a{display:inline-block;color:#d9c2ff;font-size:11px;font-weight:800;text-decoration:none;padding:8px 10px;border:1px solid #8e69cb66;border-radius:10px}@media(max-width:360px){.sources-grid{grid-template-columns:1fr}}
 .player-caption{padding:12px 14px;background:#151321;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .player-caption strong{font-size:13px}.player-caption span{font-size:10px;color:var(--muted)}
 .add-media-actions{display:flex;justify-content:center;margin:14px 0}
@@ -170,6 +170,7 @@ input:focus,textarea:focus,select:focus{border-color:#a47aff}
     <div class="row search-row">
       <input id="catalogSearch" type="search" placeholder="Название фильма..." oninput="scheduleSearch()" onkeydown="if(event.key==='Enter'){event.preventDefault();runSearch()}">
       <button type="button" class="search-submit" onclick="runSearch()" aria-label="Найти фильм" title="Найти фильм">⌕</button>
+      <button type="button" class="search-google" onclick="searchGoogle()" title="Искать это название в Google">Google ↗</button>
     </div>
     <select id="genreFilter" onchange="loadCatalog()"><option value="">Все жанры</option></select>
     <div id="catalogGrid" class="grid" style="margin-top:14px"></div>
@@ -603,6 +604,14 @@ function runSearch() {
   const query=$('catalogSearch').value.trim();
   loadCatalog();
   loadFederatedSearch(query);
+}
+
+function searchGoogle() {
+  const query=$('catalogSearch').value.trim();
+  if(!query) return status('Сначала введи название фильма.');
+  const url='https://www.google.com/search?q='+encodeURIComponent(query+' фильм смотреть онлайн');
+  if(tg?.openLink) tg.openLink(url);
+  else window.open(url,'_blank','noopener,noreferrer');
 }
 
 function watchMovie(movie) {
