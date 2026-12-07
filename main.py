@@ -473,15 +473,9 @@ def catalog_list():
 
     if q:
         sql += '''
-            AND (
-                title LIKE ?
-                OR description LIKE ?
-            )
+            AND title LIKE ?
         '''
-        args.extend([
-            f'%{q}%',
-            f'%{q}%'
-        ])
+        args.append(f'%{q}%')
 
     if genre:
         sql += ' AND genre=?'
