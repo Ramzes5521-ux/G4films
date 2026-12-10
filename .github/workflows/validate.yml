@@ -25,6 +25,8 @@ jobs:
         run: |
           python - <<'PY'
           import main
+          from datetime import timedelta
+          from livekit import api as livekit_api
 
           client = main.app.test_client()
           health = client.get("/health")
@@ -32,7 +34,27 @@ jobs:
           assert health.get_json() == {"status": "ok", "app": "G4films"}
           protected = client.get("/api/rooms")
           assert protected.status_code == 401, protected.status_code
-          print("API health and Telegram authentication guard passed")
+
+          token = (
+              livekit_api.AccessToken("test_key", "test_secret")
+              .with_identity("u_test")
+              .with_name("Test")
+              .with_ttl(timedelta(minutes=20))
+              .with_grants(livekit_api.VideoGrants(
+                  room_join=True, room="g4f_test",
+                  can_publish=True, can_subscribe=True
+              ))
+              .with_room_config(livekit_api.RoomConfiguration(
+                  max_participants=30, empty_timeout=300
+              ))
+              .to_jwt()
+          )
+          assert token.count(".") == 2
+          livekit_api.RoomParticipantIdentity(room="g4f_test", identity="u_test")
+          livekit_api.MuteRoomTrackRequest(
+              room="g4f_test", identity="u_test", track_sid="TR_test", muted=True
+          )
+          print("API health, auth guard and LiveKit token/moderation SDK passed")
           PY
       - name: Extract and check browser JavaScript
         run: |
