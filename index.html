@@ -1005,11 +1005,13 @@ function renderVoiceParticipants() {
         const value=Math.max(0,Math.min(100,Number(volume.value)||0));
         voiceLocalVolumes.set(participant.identity,value);
         participant.setVolume(value/100);
+        mute.textContent=value===0?'Включить звук':'Без звука';
       });
       const mute=document.createElement('button');mute.className='secondary';
       mute.textContent=current===0?'Включить звук':'Без звука';
       mute.onclick=()=>{
-        const next=current===0?100:0;
+        const actual=voiceLocalVolumes.has(participant.identity)?voiceLocalVolumes.get(participant.identity):100;
+        const next=actual===0?100:0;
         voiceLocalVolumes.set(participant.identity,next);
         participant.setVolume(next/100);
         renderVoiceParticipants();
@@ -1103,6 +1105,8 @@ async function joinVoiceRoom() {
     });
     room.on(voiceModule.RoomEvent.LocalTrackPublished,renderVoiceParticipants);
     room.on(voiceModule.RoomEvent.LocalTrackUnpublished,renderVoiceParticipants);
+    room.on(voiceModule.RoomEvent.TrackMuted,renderVoiceParticipants);
+    room.on(voiceModule.RoomEvent.TrackUnmuted,renderVoiceParticipants);
     room.on(voiceModule.RoomEvent.Disconnected,()=>{
       if(voiceRoom===room) {
         voiceRoom=null;voiceMicEnabled=false;voiceActiveSpeakers.clear();
