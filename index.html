@@ -212,6 +212,32 @@ input,select,textarea{background:#100f1b;border-color:rgba(190,166,255,.15);bord
  .player-icon{min-width:40px;min-height:40px}
  .player-play{min-height:42px}
 }
+
+/* G4films Voice: compact, touch-friendly group audio room */
+.voice-panel{margin:14px 0;padding:15px;border:1px solid rgba(164,125,255,.28);background:linear-gradient(145deg,#211a35,#11101c)}
+.voice-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.voice-head h3{margin:3px 0 0;font-size:16px}
+.voice-state{font-size:10px;color:#c7b5ee;border:1px solid #9a7ce455;border-radius:20px;padding:6px 9px;white-space:nowrap}
+.voice-description{font-size:11px;line-height:1.5;color:var(--muted);margin:9px 0 12px}
+.voice-controls{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.voice-controls button{min-width:0;padding:11px 9px;font-size:12px}
+.voice-controls #voiceJoinButton{grid-column:1/-1}
+.voice-controls button:disabled{opacity:.42;filter:grayscale(.4)}
+.voice-mic-status{font-size:11px;color:#bdb2d4;margin:9px 0}
+.voice-participants{display:grid;grid-template-columns:1fr;gap:8px;margin-top:12px}
+.voice-person{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:13px;background:#171426}
+.voice-person-main{min-width:0}
+.voice-person-name{font-size:12px;font-weight:800;overflow-wrap:anywhere}
+.voice-person-meta{font-size:10px;color:var(--muted);margin-top:3px}
+.voice-person.speaking{border-color:#72e6b8aa;box-shadow:0 0 0 1px #72e6b822}
+.voice-person-controls{display:flex;align-items:center;gap:6px}
+.voice-person-controls input{width:82px;margin:0;padding:0;accent-color:#a47aff}
+.voice-person-controls button{font-size:10px;padding:7px 8px;box-shadow:none}
+.voice-person-controls .voice-kick{background:#542633;border-color:#a64e66}
+.voice-audio{display:none}
+@media(min-width:560px){.voice-participants{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:390px){.voice-panel{padding:12px}.voice-person{grid-template-columns:minmax(0,1fr)}.voice-person-controls{justify-content:space-between}.voice-person-controls input{flex:1;max-width:130px}}
+
 </style>
 </head>
 
@@ -295,6 +321,18 @@ input,select,textarea{background:#100f1b;border-color:rgba(190,166,255,.15);bord
       <div id="members" class="room-members"></div>
       <div class="room-management"><span>Управление комнатой</span><button id="closeRoomButton" class="danger hidden" onclick="closeRoom()">Завершить комнату</button></div>
     </div>
+    <section class="panel voice-panel" id="voicePanel" aria-label="Голосовая комната">
+      <div class="voice-head"><div><div class="eyebrow">G4FILMS VOICE</div><h3>🎙 Голосовая комната</h3></div><span class="voice-state" id="voiceState">Не подключён</span></div>
+      <p class="voice-description">До 30 участников одновременно. Можно слушать с выключенным микрофоном, регулировать громкость каждого человека отдельно. Камера не используется.</p>
+      <div class="voice-controls">
+        <button id="voiceJoinButton" type="button" onclick="joinVoiceRoom()">🎧 Подключиться к голосу</button>
+        <button id="voiceMicButton" class="secondary" type="button" disabled onclick="toggleVoiceMic()">🎙 Включить микрофон</button>
+        <button id="voiceLeaveButton" class="danger" type="button" disabled onclick="disconnectVoiceRoom()">Выйти из голоса</button>
+      </div>
+      <div class="voice-mic-status" id="voiceMicStatus">Микрофон выключен. При подключении сначала включается режим прослушивания.</div>
+      <div id="voiceParticipants" class="voice-participants"><div class="empty">Подключись, чтобы увидеть участников голосовой комнаты.</div></div>
+      <div id="voiceAudioContainer" class="voice-audio" aria-hidden="true"></div>
+    </section>
     <div class="watch-stage" id="watchStage">
       <div class="player-wrap">
         <video id="video" playsinline preload="metadata" class="hidden"></video>
@@ -420,6 +458,13 @@ let roomSuggestionsBusy = false;
 let roomSuggestionsRefreshPending = false;
 let chatSending = false;
 let friendsCache = [];
+let voiceRoom = null;
+let voiceModule = null;
+let voiceMicEnabled = false;
+let voiceConnecting = false;
+let voiceAudioElements = new Map();
+let voiceLocalVolumes = new Map();
+let voiceActiveSpeakers = new Set();
 
 const $ = id => document.getElementById(id);
 
@@ -906,6 +951,228 @@ function watchMovie(movie) {
 
 initCustomPlayer();
 
+function setVoiceStatus(message, connected=false) {
+  const state=$('voiceState');
+  if(state) state.textContent=message;
+  $('voiceJoinButton').disabled=connected||voiceConnecting;
+  $('voiceMicButton').disabled=!connected;
+  $('voiceLeaveButton').disabled=!connected;
+  $('voiceMicButton').textContent=voiceMicEnabled?'🔇 Выключить микрофон':'🎙 Включить микрофон';
+}
+
+function voiceParticipantTrack(participant) {
+  if(!voiceModule || !participant?.getTrackPublication) return null;
+  try {
+    const publication=participant.getTrackPublication(voiceModule.Track.Source.Microphone);
+    return publication || null;
+  } catch(e) { return null; }
+}
+
+function renderVoiceParticipants() {
+  const list=$('voiceParticipants');
+  if(!list) return;
+  if(!voiceRoom) {
+    list.innerHTML='<div class="empty">Подключись, чтобы увидеть участников голосовой комнаты.</div>';
+    return;
+  }
+  const people=[voiceRoom.localParticipant,...Array.from(voiceRoom.remoteParticipants.values())];
+  list.innerHTML='';
+  if(!people.length) {
+    list.innerHTML='<div class="empty">Пока нет участников.</div>';
+    return;
+  }
+  people.forEach(participant=>{
+    const local=participant===voiceRoom.localParticipant;
+    const speaking=voiceActiveSpeakers.has(participant.identity)||!!participant.isSpeaking;
+    const pub=local?participant.getTrackPublication?.(voiceModule.Track.Source.Microphone):voiceParticipantTrack(participant);
+    const micMuted=local?!voiceMicEnabled:!!pub?.isMuted;
+    const card=document.createElement('article');
+    card.className='voice-person'+(speaking?' speaking':'');
+    const main=document.createElement('div');main.className='voice-person-main';
+    const name=document.createElement('div');name.className='voice-person-name';
+    name.textContent=(local?'Вы · ': '')+(participant.name||'Участник');
+    const meta=document.createElement('div');meta.className='voice-person-meta';
+    meta.textContent=(speaking?'● Говорит · ':'')+(micMuted?'Микрофон выключен':'Микрофон включён');
+    main.append(name,meta);
+    const controls=document.createElement('div');controls.className='voice-person-controls';
+    if(!local) {
+      const volume=document.createElement('input');
+      volume.type='range';volume.min='0';volume.max='100';volume.step='1';
+      volume.setAttribute('aria-label','Громкость '+(participant.name||'участника'));
+      const current=voiceLocalVolumes.has(participant.identity)?voiceLocalVolumes.get(participant.identity):100;
+      volume.value=String(current);
+      volume.addEventListener('input',()=>{
+        const value=Math.max(0,Math.min(100,Number(volume.value)||0));
+        voiceLocalVolumes.set(participant.identity,value);
+        participant.setVolume(value/100);
+      });
+      const mute=document.createElement('button');mute.className='secondary';
+      mute.textContent=current===0?'Включить звук':'Без звука';
+      mute.onclick=()=>{
+        const next=current===0?100:0;
+        voiceLocalVolumes.set(participant.identity,next);
+        participant.setVolume(next/100);
+        renderVoiceParticipants();
+      };
+      controls.append(volume,mute);
+      if(Number(me?.id)===roomOwnerId) {
+        const forceMute=document.createElement('button');forceMute.className='secondary';
+        forceMute.textContent='Микрофон выкл.';
+        forceMute.disabled=!pub?.trackSid||micMuted;
+        forceMute.title='Ведущий выключает микрофон участника';
+        forceMute.onclick=()=>moderateVoiceParticipant('mute',participant.identity,pub?.trackSid);
+        const kick=document.createElement('button');kick.className='voice-kick';
+        kick.textContent='Удалить';
+        kick.onclick=()=>moderateVoiceParticipant('kick',participant.identity,'');
+        controls.append(forceMute,kick);
+      }
+    } else {
+      const state=document.createElement('span');state.className='badge';state.textContent='Ты';
+      controls.append(state);
+    }
+    card.append(main,controls);list.append(card);
+  });
+}
+
+function attachVoiceAudio(track, participant) {
+  if(!track || !participant || !voiceRoom || !voiceModule) return;
+  const elements=track.attach();
+  const nodes=Array.isArray(elements)?elements:[elements];
+  nodes.forEach(el=>{
+    if(!el || !el.tagName) return;
+    el.autoplay=true;
+    el.playsInline=true;
+    el.setAttribute('playsinline','');
+    el.dataset.voiceIdentity=participant.identity;
+    $('voiceAudioContainer').appendChild(el);
+    const key=participant.identity;
+    const volume=voiceLocalVolumes.has(key)?voiceLocalVolumes.get(key):100;
+    participant.setVolume(volume/100);
+    const playResult=el.play?.();
+    if(playResult?.catch) playResult.catch(()=>setVoiceStatus('Нажми ещё раз для звука',true));
+  });
+  voiceAudioElements.set(participant.identity,nodes);
+}
+
+function clearVoiceAudio() {
+  for(const nodes of voiceAudioElements.values()) {
+    nodes.forEach(el=>{
+      try { el.pause?.(); } catch(e) {}
+      try { el.remove?.(); } catch(e) {}
+    });
+  }
+  voiceAudioElements.clear();
+  $('voiceAudioContainer').innerHTML='';
+}
+
+async function joinVoiceRoom() {
+  if(!currentRoom) return status('Сначала войди в комнату просмотра.');
+  if(voiceRoom||voiceConnecting) return;
+  voiceConnecting=true;
+  $('voiceJoinButton').disabled=true;
+  setVoiceStatus('Подключение…',false);
+  try {
+    const credentials=await api('/api/rooms/'+encodeURIComponent(currentRoom)+'/voice/token');
+    voiceModule=await import('https://esm.sh/livekit-client@2.26.2');
+    const room=new voiceModule.Room({
+      adaptiveStream:true,
+      dynacast:true,
+      stopLocalTrackOnUnpublish:true
+    });
+    voiceRoom=room;
+    room.on(voiceModule.RoomEvent.TrackSubscribed,(track,publication,participant)=>{
+      if(track.kind===voiceModule.Track.Kind.Audio) attachVoiceAudio(track,participant);
+      renderVoiceParticipants();
+    });
+    room.on(voiceModule.RoomEvent.TrackUnsubscribed,(track,publication,participant)=>{
+      try { track.detach().forEach(el=>el.remove()); } catch(e) {}
+      voiceAudioElements.delete(participant.identity);
+      renderVoiceParticipants();
+    });
+    room.on(voiceModule.RoomEvent.ParticipantConnected,renderVoiceParticipants);
+    room.on(voiceModule.RoomEvent.ParticipantDisconnected,participant=>{
+      const nodes=voiceAudioElements.get(participant.identity)||[];
+      nodes.forEach(el=>{try{el.remove();}catch(e){}});
+      voiceAudioElements.delete(participant.identity);
+      voiceLocalVolumes.delete(participant.identity);
+      renderVoiceParticipants();
+    });
+    room.on(voiceModule.RoomEvent.ActiveSpeakersChanged,participants=>{
+      voiceActiveSpeakers=new Set(participants.map(p=>p.identity));
+      renderVoiceParticipants();
+    });
+    room.on(voiceModule.RoomEvent.LocalTrackPublished,renderVoiceParticipants);
+    room.on(voiceModule.RoomEvent.LocalTrackUnpublished,renderVoiceParticipants);
+    room.on(voiceModule.RoomEvent.Disconnected,()=>{
+      if(voiceRoom===room) {
+        voiceRoom=null;voiceMicEnabled=false;voiceActiveSpeakers.clear();
+        clearVoiceAudio();renderVoiceParticipants();setVoiceStatus('Отключён',false);
+        $('voiceMicStatus').textContent='Соединение с голосовой комнатой прервано.';
+      }
+    });
+    await room.connect(credentials.url,credentials.token);
+    await room.localParticipant.setMicrophoneEnabled(false);
+    voiceMicEnabled=false;
+    voiceConnecting=false;
+    setVoiceStatus('В голосе · до '+(credentials.limit||30),true);
+    $('voiceMicStatus').textContent='Ты подключён в режиме прослушивания. Микрофон выключен.';
+    renderVoiceParticipants();
+    status('Голосовая комната подключена.');
+  } catch(e) {
+    if(voiceRoom) {
+      try { await voiceRoom.disconnect(); } catch(err) {}
+    }
+    voiceRoom=null;voiceMicEnabled=false;voiceConnecting=false;
+    clearVoiceAudio();renderVoiceParticipants();setVoiceStatus('Не подключён',false);
+    const message=e?.message||'Не удалось подключиться к голосовой комнате.';
+    $('voiceMicStatus').textContent=message;
+    status(message);
+  } finally {
+    voiceConnecting=false;
+    if(!voiceRoom) $('voiceJoinButton').disabled=false;
+  }
+}
+
+async function toggleVoiceMic() {
+  if(!voiceRoom) return;
+  try {
+    await voiceRoom.localParticipant.setMicrophoneEnabled(!voiceMicEnabled,{
+      echoCancellation:true,
+      noiseSuppression:true,
+      autoGainControl:true
+    });
+    voiceMicEnabled=!voiceMicEnabled;
+    $('voiceMicStatus').textContent=voiceMicEnabled?'Микрофон включён. Говори, когда готов.':'Микрофон выключен. Ты продолжаешь слышать остальных.';
+    setVoiceStatus('В голосе · '+voiceRoom.remoteParticipants.size+' собеседников',true);
+    renderVoiceParticipants();
+  } catch(e) {
+    status('Не удалось изменить микрофон. Проверь разрешение Safari на доступ к микрофону.');
+  }
+}
+
+async function moderateVoiceParticipant(action,identity,trackSid) {
+  if(!currentRoom||Number(me?.id)!==roomOwnerId) return;
+  const promptText=action==='kick'?'Удалить участника из голосовой комнаты?':'Выключить микрофон этого участника?';
+  if(!confirm(promptText)) return;
+  try {
+    await api('/api/rooms/'+encodeURIComponent(currentRoom)+'/voice/moderate','POST',{
+      action,identity,track_sid:trackSid||''
+    });
+    status(action==='kick'?'Участник удалён из голосовой комнаты.':'Микрофон участника выключен.');
+  } catch(e) { status(e.message); }
+}
+
+async function disconnectVoiceRoom(silent=false) {
+  const room=voiceRoom;
+  voiceRoom=null;voiceMicEnabled=false;voiceConnecting=false;voiceActiveSpeakers.clear();
+  if(room) {
+    try { await room.disconnect(); } catch(e) {}
+  }
+  clearVoiceAudio();renderVoiceParticipants();setVoiceStatus('Не подключён',false);
+  $('voiceMicStatus').textContent='Голосовая связь отключена.';
+  if(!silent && room) status('Ты вышел из голосовой комнаты.');
+}
+
 async function init() {
   if(!initData) {
     $('authWarning').classList.remove('hidden');
@@ -1226,6 +1493,7 @@ async function closeRoom() {
 async function leaveRoom() {
   if(!currentRoom) return;
 
+  await disconnectVoiceRoom(true);
   if(pollTimer) clearInterval(pollTimer);
   pollTimer = null;
 
