@@ -329,6 +329,7 @@ input,select,textarea{background:#100f1b;border-color:rgba(190,166,255,.15);bord
         <button id="voiceMicButton" class="secondary" type="button" disabled onclick="toggleVoiceMic()">🎙 Включить микрофон</button>
         <button id="voiceLeaveButton" class="danger" type="button" disabled onclick="disconnectVoiceRoom()">Выйти из голоса</button>
       </div>
+      <button id="voiceAudioUnlockButton" class="secondary hidden" type="button" style="width:100%;margin-top:8px" onclick="unlockVoiceAudio()">🔊 Включить звук собеседников</button>
       <div class="voice-mic-status" id="voiceMicStatus">Микрофон выключен. При подключении сначала включается режим прослушивания.</div>
       <div id="voiceParticipants" class="voice-participants"><div class="empty">Подключись, чтобы увидеть участников голосовой комнаты.</div></div>
       <div id="voiceAudioContainer" class="voice-audio" aria-hidden="true"></div>
@@ -1107,6 +1108,9 @@ async function joinVoiceRoom() {
     room.on(voiceModule.RoomEvent.LocalTrackUnpublished,renderVoiceParticipants);
     room.on(voiceModule.RoomEvent.TrackMuted,renderVoiceParticipants);
     room.on(voiceModule.RoomEvent.TrackUnmuted,renderVoiceParticipants);
+    room.on(voiceModule.RoomEvent.AudioPlaybackStatusChanged,()=>{
+      $('voiceAudioUnlockButton').classList.toggle('hidden',!!room.canPlaybackAudio);
+    });
     room.on(voiceModule.RoomEvent.Disconnected,()=>{
       if(voiceRoom===room) {
         voiceRoom=null;voiceMicEnabled=false;voiceActiveSpeakers.clear();
@@ -1134,6 +1138,17 @@ async function joinVoiceRoom() {
   } finally {
     voiceConnecting=false;
     if(!voiceRoom) $('voiceJoinButton').disabled=false;
+  }
+}
+
+async function unlockVoiceAudio() {
+  if(!voiceRoom) return;
+  try {
+    await voiceRoom.startAudio();
+    $('voiceAudioUnlockButton').classList.add('hidden');
+    status('Звук голосовой комнаты включён.');
+  } catch(e) {
+    status('Safari пока не разрешил воспроизведение звука. Нажми ещё раз.');
   }
 }
 
