@@ -952,6 +952,25 @@ function watchMovie(movie) {
 
 initCustomPlayer();
 
+let voiceClientLoadPromise = null;
+async function loadLiveKitClient() {
+  if(window.LivekitClient) return window.LivekitClient;
+  if(voiceClientLoadPromise) return voiceClientLoadPromise;
+  voiceClientLoadPromise=new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src='https://cdn.jsdelivr.net/npm/livekit-client@2.26.2/dist/livekit-client.umd.min.js';
+    script.async=true;
+    script.onload=()=>{
+      if(window.LivekitClient) resolve(window.LivekitClient);
+      else reject(new Error('Не удалось загрузить аудиомодуль.'));
+    };
+    script.onerror=()=>reject(new Error('Не удалось загрузить аудиомодуль. Проверь интернет-соединение.'));
+    document.head.appendChild(script);
+  });
+  try { return await voiceClientLoadPromise; }
+  catch(e) { voiceClientLoadPromise=null; throw e; }
+}
+
 function setVoiceStatus(message, connected=false) {
   const state=$('voiceState');
   if(state) state.textContent=message;
@@ -1076,7 +1095,7 @@ async function joinVoiceRoom() {
   setVoiceStatus('Подключение…',false);
   try {
     const credentials=await api('/api/rooms/'+encodeURIComponent(currentRoom)+'/voice/token');
-    voiceModule=await import('https://esm.sh/livekit-client@2.26.2');
+    voiceModule=await loadLiveKitClient();
     const room=new voiceModule.Room({
       adaptiveStream:true,
       dynacast:true,
