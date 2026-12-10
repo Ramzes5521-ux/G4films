@@ -12,6 +12,9 @@ import math
 import asyncio
 
 from contextlib import contextmanager
+from datetime import timedelta
+
+from livekit import api as livekit_api
 from urllib.parse import parse_qsl, urlparse
 
 from flask import Flask, request, jsonify
@@ -836,6 +839,167 @@ def catalog_delete(movie_id):
             return fail('Фильм не найден', 404)
 
     return jsonify({'deleted': True})
+
+
+# =====================================
+# LIVE VOICE ROOMS
+# =====================================
+
+VOICE_ROOM_LIMIT = 30
+
+
+def livekit_settings():
+    return (
+        os.getenv('LIVEKIT_URL', '').strip(),
+        os.getenv('LIVEKIT_API_KEY', '').strip(),
+        os.getenv('LIVEKIT_API_SECRET', '').strip()
+    )
+
+
+def voice_room_name(code):
+    # Do not expose G4films room codes or user identifiers to the media provider.
+    return 'g4f_' + hashlib.sha256(str(code).encode()).hexdigest()[:32]
+
+
+def voice_identity(code, user_id):
+    room_key = voice_room_name(code)
+    digest = hashlib.sha256(
+        f'{room_key}:{int(user_id)}'.encode()
+    ).hexdigest()[:24]
+    return 'u_' + digest
+
+
+@app.get('/api/rooms/<code>/voice/token')
+def voice_token(code):
+    user, err = require_user()
+    if err:
+        return err
+
+    ws_url, api_key, api_secret = livekit_settings()
+    if not ws_url or not api_key or not api_secret:
+        return fail('Голосовая связь ещё не настроена. Попробуй позже.', 503)
+
+    with db_conn() as db:
+        room = db.execute(
+            'SELECT owner,closed FROM rooms WHERE code=?',
+            (code,)
+        ).fetchone()
+        if not room:
+            return fail('Комната не найдена', 404)
+        if room['closed']:
+            return fail('Комната уже завершена', 410)
+        if not member(db, code, user['id']):
+            return fail('Сначала войди в комнату просмотра', 403)
+
+    identity = voice_identity(code, user['id'])
+    display_name = ' '.join(filter(None, [
+        user.get('first_name', ''),
+        user.get('last_name', '')
+    ])) or user.get('username') or 'Участник'
+
+    try:
+        token = (
+            livekit_api.AccessToken(api_key, api_secret)
+            .with_identity(identity)
+            .with_name(display_name[:80])
+            .with_ttl(timedelta(minutes=20))
+            .with_grants(livekit_api.VideoGrants(
+                room_join=True,
+                room=voice_room_name(code),
+                can_publish=True,
+                can_subscribe=True,
+                can_publish_data=True
+            ))
+            .with_room_config(livekit_api.RoomConfiguration(
+                max_participants=VOICE_ROOM_LIMIT,
+                empty_timeout=300
+            ))
+            .to_jwt()
+        )
+    except Exception:
+        logging.exception('Voice token generation failed')
+        return fail('Не удалось подготовить голосовое подключение.', 503)
+
+    return jsonify({
+        'url': ws_url,
+        'token': token,
+        'identity': identity,
+        'name': display_name,
+        'limit': VOICE_ROOM_LIMIT
+    })
+
+
+@app.post('/api/rooms/<code>/voice/moderate')
+def voice_moderate(code):
+    user, err = require_user()
+    if err:
+        return err
+
+    data = body()
+    action = str(data.get('action', '')).strip().lower()
+    target = str(data.get('identity', '')).strip()
+    track_sid = str(data.get('track_sid', '')).strip()
+
+    if action not in ('mute', 'kick'):
+        return fail('Неизвестное действие модерации')
+    if not target.startswith('u_') or len(target) > 40:
+        return fail('Некорректный участник')
+    if action == 'mute' and (not track_sid or len(track_sid) > 128):
+        return fail('Не найдена аудиодорожка участника')
+
+    ws_url, api_key, api_secret = livekit_settings()
+    if not ws_url or not api_key or not api_secret:
+        return fail('Голосовая связь не настроена.', 503)
+
+    with db_conn() as db:
+        room = db.execute(
+            'SELECT owner,closed FROM rooms WHERE code=?',
+            (code,)
+        ).fetchone()
+        if not room:
+            return fail('Комната не найдена', 404)
+        if room['closed']:
+            return fail('Комната уже завершена', 410)
+        if not member(db, code, user['id']):
+            return fail('Нет доступа', 403)
+        if int(room['owner']) != int(user['id']):
+            return fail('Управлять участниками может только ведущий', 403)
+
+    if target == voice_identity(code, user['id']):
+        return fail('Нельзя применить это действие к себе')
+
+    api_url = ws_url.replace('wss://', 'https://').replace('ws://', 'http://')
+
+    async def apply_voice_moderation():
+        async with livekit_api.LiveKitAPI(
+            url=api_url,
+            api_key=api_key,
+            api_secret=api_secret
+        ) as lk:
+            if action == 'kick':
+                await lk.room.remove_participant(
+                    livekit_api.RoomParticipantIdentity(
+                        room=voice_room_name(code),
+                        identity=target
+                    )
+                )
+            else:
+                await lk.room.mute_published_track(
+                    livekit_api.MuteRoomTrackRequest(
+                        room=voice_room_name(code),
+                        identity=target,
+                        track_sid=track_sid,
+                        muted=True
+                    )
+                )
+
+    try:
+        asyncio.run(apply_voice_moderation())
+    except Exception:
+        logging.exception('Voice moderation failed')
+        return fail('Не удалось выполнить действие. Участник мог уже отключиться.', 409)
+
+    return jsonify({'ok': True, 'action': action})
 
 
 # =====================================
